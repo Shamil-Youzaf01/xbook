@@ -310,13 +310,13 @@
   .form-actions { flex-direction: column-reverse; width: 100%; }
   .form-actions > button { width: 100%; }
   .filter-tabs { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
-  .document-preview > .reference-invoice { zoom: .43; }
+  .document-preview > .invoice-layout > .reference-invoice:not(.invoice-measure) { zoom: .43; }
   .auth-heading h1 { font-size: 21px; }
   .app-toast { font-size: 12px; }
 }
 
 @media (min-width: 481px) and (max-width: 767px) {
-  .document-preview > .reference-invoice { zoom: .62; }
+  .document-preview > .invoice-layout > .reference-invoice:not(.invoice-measure) { zoom: .62; }
 }
 
 @media print {
@@ -328,5 +328,5 @@
   .document-header, .document-title, .document-reference, .document-parties { break-inside: avoid; }
   .document-title, .document-reference { break-after: avoid; }
   .print-page p { orphans: 3; widows: 3; }
-  .document-preview > .reference-invoice { zoom: 1 !important; }
+  .document-preview .reference-invoice:not(.invoice-measure) { zoom: 1 !important; }
 }
