@@ -25,9 +25,9 @@
 .reference-routing > div { display: grid; grid-template-columns: 49% 51%; padding-bottom: .35mm; }
 .reference-routing dt { font-weight: bold; padding-right: 1mm; }
 .reference-goods-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 1em; }
-.reference-serial-col { width: 17%; }
+.reference-serial-col { width: 19%; }
 .reference-quantity-col { width: 9%; }
-.reference-description-col { width: 43%; }
+.reference-description-col { width: 41%; }
 .reference-freight-col { width: 9%; }
 .reference-rate-col { width: 11%; }
 .reference-amount-col { width: 11%; }
@@ -40,6 +40,7 @@
 .reference-serial > strong { display: block; font-size: .9em; margin-bottom: 2.5mm; }
 .reference-weights { font-size: .85em; }
 .reference-weights p { display: flex; justify-content: space-between; gap: 1mm; margin: 0 0 1mm; text-align: left; }
+.reference-weights p span:first-child { white-space: nowrap; }
 .reference-weights p span:last-child { white-space: nowrap; }
 .reference-quantity { text-align: center; font-size: .9em; }
 .reference-quantity > strong { display: block; margin-bottom: 3mm; }
@@ -63,6 +64,7 @@
 .reference-financials dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reference-grand-total { font-weight: bold; text-align: right; }
 .reference-grand-total td { white-space: nowrap; }
+.reference-grand-total .reference-cnf-amount { border: 1.2pt solid #0b548d; }
 .reference-amount-words { font-weight: bold; }
 .reference-bank-declaration { display: grid; grid-template-columns: 60% 40%; border: .6pt solid #000; border-top: 0; }
 .reference-bank { padding: 2mm 2mm 10mm; }
