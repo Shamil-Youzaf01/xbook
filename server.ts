@@ -13,6 +13,9 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+// Railway terminates HTTPS at its reverse proxy. Trust the first proxy so
+// req.protocol reflects X-Forwarded-Proto and same-origin API writes succeed.
+app.set('trust proxy', 1);
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = process.env.HOST || '127.0.0.1';
 const production = process.env.NODE_ENV === 'production' || process.argv.includes('--production');
