@@ -1,0 +1,14 @@
+{
+  "name": "Xbook Export Invoicing",
+  "short_name": "Xbook",
+  "description": "Export invoicing and shipping documentation workspace.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f8",
+  "theme_color": "#0b2f6b",
+  "icons": [
+    { "src": "/icons/xbook-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/xbook-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

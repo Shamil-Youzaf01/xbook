@@ -23,7 +23,8 @@
 .sidebar { width: 232px; display: flex; flex-direction: column; flex-shrink: 0; background: #fff; border-right: 1px solid #e8e8ed; padding: 0 14px; transition: width .18s ease; }
 .sidebar.is-collapsed { width: 72px; padding: 0 10px; }
 .brand { height: 88px; display: flex; align-items: center; gap: 11px; padding: 0 7px; overflow: hidden; }
-.brand-mark { width: 36px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: #fff; background: #27272a; flex-shrink: 0; }
+.brand-mark { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; background: #fff; flex-shrink: 0; overflow: hidden; }
+.brand-mark img { width: 34px; height: 34px; object-fit: contain; }
 .brand strong { display: block; font-size: 15px; letter-spacing: -.5px; max-width: 145px; overflow: hidden; text-overflow: ellipsis; }
 .brand span { display: block; font-size: 10px; color: #a1a1aa; margin-top: 3px; white-space: nowrap; }
 .sidebar nav { padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
@@ -147,6 +148,7 @@
 .auth-card { width: min(440px, 100%); padding: 30px; border: 1px solid #e4e4e7; border-radius: 18px; background: #fff; box-shadow: 0 24px 70px rgba(24,24,27,.12); }
 .auth-brand { display: flex; align-items: center; gap: 11px; padding-bottom: 22px; border-bottom: 1px solid #f4f4f5; }
 .auth-brand > span { width: 44px; height: 44px; border-radius: 11px; display: grid; place-items: center; background: #18181b; color: #fff; }
+.auth-brand > span img { width: 40px; height: 40px; object-fit: contain; }
 .auth-brand strong { font-size: 16px; }.auth-brand p { color: #a1a1aa; font-size: 11px; margin-top: 2px; }
 .auth-heading { padding: 25px 0 20px; }.auth-heading > svg { color: #4f46e5; margin-bottom: 12px; }.auth-heading h1 { font-size: 24px; font-weight: 650; }.auth-heading p { color: #71717a; margin-top: 7px; font-size: 13px; line-height: 1.5; }
 .auth-form { display: flex; flex-direction: column; gap: 15px; }.auth-submit { width: 100%; justify-content: center; margin-top: 4px; }.auth-error { padding: 10px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 12px; }
