@@ -35,7 +35,7 @@
 .reference-goods-table th { font-weight: bold; text-align: center; border-top: .6pt solid #000; border-bottom: .6pt solid #000; padding: 2mm 1mm; font-size: .9em; }
 .reference-goods-table tbody tr { border-bottom: .35pt solid #aaa; }
 .reference-goods-table tbody tr:last-child { border-bottom: .6pt solid #000; }
-.reference-goods-table tbody td:nth-child(2) { border-right-color: #aaa; }
+.reference-vehicle-row td:nth-child(2), .reference-spare-row td:nth-child(2) { border-right-color: #aaa; }
 .reference-serial { text-align: center; }
 .reference-serial > strong { display: block; font-size: .9em; margin-bottom: 2.5mm; }
 .reference-weights { font-size: .85em; }
@@ -64,7 +64,6 @@
 .reference-financials dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .reference-grand-total { font-weight: bold; text-align: right; }
 .reference-grand-total td { white-space: nowrap; }
-.reference-grand-total .reference-cnf-amount { border: 1.2pt solid #0b548d; }
 .reference-amount-words { font-weight: bold; }
 .reference-bank-declaration { display: grid; grid-template-columns: 60% 40%; border: .6pt solid #000; border-top: 0; }
 .reference-bank { padding: 2mm 2mm 10mm; }
