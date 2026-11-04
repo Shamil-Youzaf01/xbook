@@ -89,7 +89,7 @@ export default function App() {
     const base = { id: crypto.randomUUID(), units: 1, hsnCode: item.hsnCode, netWeight: item.defaultNetWeight, grossWeight: item.defaultGrossWeight, unitRate: item.defaultRate, freight: item.defaultFreight, amount: item.defaultRate };
     const line: ExportItem = item.itemType === 'spare'
       ? { ...base, itemType: 'spare', description: item.name, boxCount: item.defaultBoxCount || 1 }
-      : { ...base, itemType: item.itemType, make: item.make, modelName: item.name, manufacturingMonthYear: item.defaultMfgYear || '', chassisNo: '', engineNo: '', colour: item.defaultColour || '', cc: item.cc || '', isVerified: false };
+      : { ...base, itemType: item.itemType, make: item.make, modelName: item.name, manufacturingMonthYear: item.defaultMfgYear || '', registrationMonthYear: '', chassisNo: '', engineNo: '', colour: item.defaultColour || '', cc: item.cc || '', engineType: item.engineType || '', isVerified: false };
     updateItems([...currentCase.items, line]); setPickingItem(false); setItemSearch('');
   }
   function backup() {

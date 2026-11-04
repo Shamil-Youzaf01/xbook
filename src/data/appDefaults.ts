@@ -14,8 +14,8 @@ const EXPORTER_UNDERTAKING_DECLARATION = 'That I have taken necessary actions to
 
 export const DEFAULT_SETTINGS: AppSettings = {
   appName: 'Xbook', invoicePrefix: 'EXP-', currency: 'USD', currencySymbol: '$',
-  paymentTerms: 'As agreed', incoterms: 'CFR, INCOTERMS 2020',
-  portOfLoading: 'ANY PORT IN INDIA', countryOfOrigin: 'INDIA',
+  paymentTerms: 'LC AT SIGHT', incoterms: 'CFR COLOMBO SRILANKA, INCOTERM 2020',
+  portOfLoading: 'ANY PORT IN INDIA', portOfDischarge: 'COLOMBO, SRI LANKA', countryOfOrigin: 'INDIA',
   declaration: INITIAL_DEFAULT_CASE.declaration, proformaValidity: '30 days from date of issue',
   printBodySize: 12, printTableSize: 7, invoiceTemplateVersion: 2,
   undertakingTerms: EXPORTER_UNDERTAKING_DECLARATION,
@@ -24,7 +24,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export function normalizeSettings(saved: AppSettings): AppSettings {
-  return { ...DEFAULT_SETTINGS, ...saved, appName: !saved.appName || saved.appName === 'AutoExport' ? 'Xbook' : saved.appName, undertakingTerms: !saved.undertakingTerms || saved.undertakingTerms === OLD_UNDERTAKING_TERMS ? EXPORTER_UNDERTAKING_DECLARATION : saved.undertakingTerms, printTableSize: saved.invoiceTemplateVersion === 2 ? saved.printTableSize : 7, invoiceTemplateVersion: 2 };
+  const paymentTerms = !saved.paymentTerms || saved.paymentTerms === 'As agreed' ? DEFAULT_SETTINGS.paymentTerms : saved.paymentTerms;
+  const incoterms = !saved.incoterms || ['CFR, INCOTERMS 2020', 'CFR COLOMBO, INCOTERMS 2020'].includes(saved.incoterms) ? DEFAULT_SETTINGS.incoterms : saved.incoterms;
+  return { ...DEFAULT_SETTINGS, ...saved, paymentTerms, incoterms, portOfDischarge: saved.portOfDischarge || DEFAULT_SETTINGS.portOfDischarge, appName: !saved.appName || saved.appName === 'AutoExport' ? 'Xbook' : saved.appName, undertakingTerms: !saved.undertakingTerms || saved.undertakingTerms === OLD_UNDERTAKING_TERMS ? EXPORTER_UNDERTAKING_DECLARATION : saved.undertakingTerms, printTableSize: saved.invoiceTemplateVersion === 2 ? saved.printTableSize : 7, invoiceTemplateVersion: 2 };
 }
 
 export function nextInvoiceNumbers(cases: ExportCase[], prefix: string, now = new Date()) {
@@ -40,16 +42,16 @@ export function nextInvoiceNumbers(cases: ExportCase[], prefix: string, now = ne
 }
 
 export function createInvoice(cases: ExportCase[], company: CompanyInfo, settings: AppSettings, consignee: Consignee, title = ''): ExportCase {
-  const { id: _consigneeId, ...party } = consignee;
+  const { id: _consigneeId, buyerName, buyerAddress, ...party } = consignee;
   const id = crypto.randomUUID();
   return {
     id, workflowId: id, caseTitle: title || `Shipment to ${party.name}`,
     ...nextInvoiceNumbers(cases, settings.invoicePrefix),
     proformaDate: localDate(), commercialInvoiceDate: localDate(),
     proformaValidity: settings.proformaValidity, stage: 'PROFORMA',
-    parties: { exporter: { ...company.exporter }, consignee: { ...party }, buyer: { name: party.name, address: party.address, country: party.country } },
+    parties: { exporter: { ...company.exporter }, consignee: { ...party }, buyer: { name: buyerName?.trim() || party.name, address: buyerAddress?.trim() || party.address, country: '' } },
     bankDetails: { ...company.bankDetails },
-    routing: { portOfLoading: settings.portOfLoading, portOfDischarge: '', countryOfOrigin: settings.countryOfOrigin, paymentTerms: settings.paymentTerms, incoterms: settings.incoterms, partialShipment: 'ALLOWED', transhipment: 'ALLOWED' },
+    routing: { portOfLoading: settings.portOfLoading, portOfDischarge: settings.portOfDischarge || 'COLOMBO, SRI LANKA', countryOfOrigin: settings.countryOfOrigin, paymentTerms: settings.paymentTerms, incoterms: settings.incoterms, partialShipment: 'ALLOWED', transhipment: 'ALLOWED' },
     shippingDetails: { vesselName: '', containerNo: '', blNo: '' },
     declaration: settings.declaration, currency: settings.currency, currencySymbol: settings.currencySymbol,
     roundOff: 0, items: [], auditLog: [], lastModified: new Date().toISOString(),

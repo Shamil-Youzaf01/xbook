@@ -24,6 +24,8 @@ export interface VehicleItem extends BaseItem {
   engineNo: string;
   colour: string;
   cc: string;
+  engineType?: string;
+  registrationMonthYear?: string;
   tempRegNo?: string;
   extraAttributes?: Record<string, string>;
 }
@@ -51,6 +53,7 @@ export interface CatalogItem {
   make: string;
   name: string; // e.g. "USED JAWA 42 BOBBER" or "LCB FORT KNOX TOP BOX"
   cc?: string; // e.g. "334 CC PETROL ENGINE"
+  engineType?: string;
   hsnCode: string;
   defaultNetWeight: number;
   defaultGrossWeight: number;
@@ -162,7 +165,11 @@ export interface ExportCase {
 
 export type AppView = 'invoices' | 'items' | 'consignees' | 'company' | 'general';
 
-export type Consignee = Parties['consignee'] & { id: string };
+export type Consignee = Parties['consignee'] & {
+  id: string;
+  buyerName?: string;
+  buyerAddress?: string;
+};
 
 export interface CompanyInfo {
   exporter: Parties['exporter'];
@@ -180,6 +187,7 @@ export interface AppSettings {
   paymentTerms: string;
   incoterms: string;
   portOfLoading: string;
+  portOfDischarge?: string;
   countryOfOrigin: string;
   declaration: string;
   proformaValidity: string;

@@ -3,7 +3,7 @@ import { Plus, Pencil, Trash2, Search, Users, X } from 'lucide-react';
 import { Consignee } from '../types/exportTypes';
 import { FormField } from './FormField';
 
-const emptyParty: Consignee = { id: '', name: '', address: '', country: '', phone: '', email: '' };
+const emptyParty: Consignee = { id: '', name: '', address: '', country: '', phone: '', email: '', buyerName: '', buyerAddress: '' };
 
 export function ConsigneesView({ consignees, onSave }: { consignees: Consignee[]; onSave: (parties: Consignee[]) => void }) {
   const [search, setSearch] = useState('');
@@ -20,6 +20,7 @@ export function ConsigneesView({ consignees, onSave }: { consignees: Consignee[]
       <FormField label="Company / consignee name" required value={draft.name} onChange={name => setDraft({ ...draft, name })} />
       <FormField label="Address" required multiline value={draft.address} onChange={address => setDraft({ ...draft, address })} />
       <div className="form-grid"><FormField label="Phone" value={draft.phone || ''} onChange={phone => setDraft({ ...draft, phone })} /><FormField label="Email" type="email" value={draft.email || ''} onChange={email => setDraft({ ...draft, email })} /></div>
+      <div className="form-section"><h3>Buyer other than consignee</h3><p className="muted">Enter the consignee's bank when the bank must appear as the buyer. Leave blank when the consignee is also the buyer.</p><div className="form-grid"><FormField label="Bank / buyer name" value={draft.buyerName || ''} onChange={buyerName => setDraft({ ...draft, buyerName })} /><FormField label="Bank / buyer address" multiline value={draft.buyerAddress || ''} onChange={buyerAddress => setDraft({ ...draft, buyerAddress })} /></div></div>
       <div className="form-actions"><button type="button" className="secondary-button" onClick={() => setDraft(null)}>Cancel</button><button className="primary-button" type="submit">Save consignee</button></div>
     </form></div>}
   </div>;
