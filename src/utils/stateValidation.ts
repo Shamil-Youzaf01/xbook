@@ -1,0 +1,22 @@
+const CASES_KEY = 'autoexport_multi_cases_registry_v2';
+const ARRAY_KEYS = new Set([CASES_KEY, 'autoexport_master_item_catalog_v1', 'autoexport_consignees_v1']);
+const OBJECT_KEYS = new Set(['autoexport_company_v1', 'autoexport_settings_v1']);
+
+export function validateStoredValue(key: string, value: unknown) {
+  if (ARRAY_KEYS.has(key) && !Array.isArray(value)) return 'Stored value must be an array.';
+  if (OBJECT_KEYS.has(key) && (!value || typeof value !== 'object' || Array.isArray(value))) return 'Stored value must be an object.';
+  if (key !== CASES_KEY || !Array.isArray(value)) return null;
+  const ids = new Set<string>(); const stages = new Map<string, Set<string>>();
+  for (const entry of value) {
+    if (!entry || typeof entry !== 'object') return 'Every invoice record must be an object.';
+    const record = entry as Record<string, unknown>;
+    if (typeof record.id !== 'string' || !record.id || ids.has(record.id)) return 'Invoice IDs must be present and unique.';
+    ids.add(record.id);
+    if (!['PROFORMA', 'CUSTOMS', 'FINAL'].includes(String(record.stage))) return 'An invoice has an invalid document stage.';
+    if (!Array.isArray(record.items) || !Array.isArray(record.auditLog)) return 'An invoice has invalid items or activity data.';
+    const workflow = String(record.workflowId || record.id); const workflowStages = stages.get(workflow) || new Set<string>();
+    if (workflowStages.has(String(record.stage))) return `Workflow ${workflow} contains more than one ${record.stage} document.`;
+    workflowStages.add(String(record.stage)); stages.set(workflow, workflowStages);
+  }
+  return null;
+}

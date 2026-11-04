@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createInvoice, DEFAULT_COMPANY, DEFAULT_SETTINGS, normalizeSettings, nextInvoiceNumbers } from '../src/data/appDefaults';
+import { INITIAL_DEFAULT_CASE } from '../src/data/defaultCase';
+import { createStageSnapshot } from '../src/utils/stageWorkflow';
+import { invoiceDetailRows } from '../src/utils/invoiceDetails';
+import { documentFilename } from '../src/utils/documentExport';
+import { isVehicleItem } from '../src/types/exportTypes';
+import { parseDocumentDate, validateLineItems } from '../src/utils/invoiceValidation';
+
+function proforma() { return { ...structuredClone(INITIAL_DEFAULT_CASE), id: 'proforma-original', stage: 'PROFORMA' as const, lcDetails: { lcNo: '', lcDate: '' } }; }
+const lc = { lcNo: 'LC-2026-001', lcDate: '05-11-2026' };
+const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100', blDate: '10-11-2026', shipmentDate: '10-11-2026' };
+
+test('customs is a separate snapshot with LC and blank shipping, preserving the proforma', () => {
+  const original = proforma(); const before = structuredClone(original);
+  const customs = createStageSnapshot(original, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  assert.deepEqual(original, before); assert.notEqual(customs.id, original.id);
+  assert.equal(customs.workflowId, original.id); assert.equal(customs.sourceInvoiceId, original.id);
+  assert.equal(customs.stage, 'CUSTOMS'); assert.deepEqual(customs.lcDetails, lc);
+  assert.deepEqual(customs.shippingDetails, { vesselName: '', containerNo: '', blNo: '' });
+  customs.items[0].unitRate = 123; assert.notEqual(original.items[0].unitRate, 123);
+  customs.lcDetails!.lcNo = 'EDITED'; assert.equal(lc.lcNo, 'LC-2026-001');
+});
+test('final snapshot retains customs and LC data and requires completed shipping', () => {
+  const customs = createStageSnapshot(proforma(), { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  const before = structuredClone(customs);
+  assert.throws(() => createStageSnapshot(customs, { commercialInvoiceDate: '11-11-2026', lcDetails: lc, shippingDetails: { ...shipped, blNo: '' } }));
+  const final = createStageSnapshot(customs, { commercialInvoiceDate: '11-11-2026', lcDetails: lc, shippingDetails: shipped });
+  assert.equal(final.stage, 'FINAL'); assert.deepEqual(final.shippingDetails, shipped);
+  assert.deepEqual(customs, before); assert.equal(final.workflowId, customs.workflowId);
+  assert.throws(() => createStageSnapshot(final, { commercialInvoiceDate: '', lcDetails: lc, shippingDetails: shipped }));
+});
+test('LC is required for customs and absent from the proforma details block', () => {
+  assert.throws(() => createStageSnapshot(proforma(), { commercialInvoiceDate: '06-11-2026', lcDetails: { lcNo: '', lcDate: '' }, shippingDetails: shipped }));
+  assert.ok(!invoiceDetailRows(proforma()).some(row => row.id === 'lc'));
+  const customs = createStageSnapshot(proforma(), { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  assert.equal(invoiceDetailRows(customs).find(row => row.id === 'lc')!.value, 'LC-2026-001 / 05-11-2026');
+  assert.equal(invoiceDetailRows(customs).find(row => row.id === 'vessel')!.value, '');
+});
+test('font migration changes older settings to 7 pt once, preserving new preferences', () => {
+  assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, invoiceTemplateVersion: undefined, printTableSize: 10 }).printTableSize, 7);
+  assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, printTableSize: 8 }).printTableSize, 8);
+});
+test('new proformas use saved parties and numbering remains unique across stage copies', () => {
+  const party = { id: 'customer', name: 'New Customer', address: 'Address', country: 'Country' };
+  const invoice = createInvoice([INITIAL_DEFAULT_CASE], DEFAULT_COMPANY, DEFAULT_SETTINGS, party, 'Test shipment');
+  assert.equal(invoice.stage, 'PROFORMA'); assert.equal(invoice.parties.consignee.name, party.name);
+  assert.equal(invoice.workflowId, invoice.id); assert.equal(invoice.lcDetails!.lcNo, '');
+  const later = createStageSnapshot({ ...invoice, items: structuredClone(INITIAL_DEFAULT_CASE.items) }, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  assert.notEqual(nextInvoiceNumbers([invoice, later], 'EXP-').proformaNo, invoice.proformaNo);
+});
+
+test('invoice numbering starts at 006 for an empty register', () => {
+  const numbers = nextInvoiceNumbers([], 'EXP-', new Date('2026-11-04T00:00:00Z'));
+  assert.equal(numbers.proformaNo, '006-26-27');
+  assert.equal(numbers.commercialInvoiceNo, 'EXP-006-26-27');
+});
+test('individual undertaking filenames use the proforma number and vehicle identity', () => {
+  const invoice = proforma(); const vehicle = invoice.items.find(isVehicleItem)!;
+  const name = documentFilename(invoice, 'LETTER_OF_UNDERTAKING', vehicle);
+  assert.ok(name.startsWith(invoice.proformaNo)); assert.ok(name.includes(vehicle.chassisNo));
+  assert.ok(name.includes('LETTER_OF_UNDERTAKING')); assert.ok(!/[\\/]/.test(name));
+});
+test('document dates reject malformed and impossible calendar values', () => {
+  assert.ok(parseDocumentDate('29-02-2028')); assert.equal(parseDocumentDate('29-02-2027'), null);
+  assert.equal(parseDocumentDate('2026-11-05'), null); assert.equal(parseDocumentDate('31-04-2026'), null);
+});
+test('stage creation blocks duplicate identities, missing identifiers, and impossible weights', () => {
+  const invoice = proforma(); const first = invoice.items.find(isVehicleItem)!;
+  invoice.items.push({ ...structuredClone(first), id: 'duplicate' });
+  assert.match(validateLineItems(invoice.items).join(' '), /Duplicate Chassis/);
+  assert.throws(() => createStageSnapshot(invoice, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped }), /Duplicate Chassis/);
+  invoice.items = [{ ...first, chassisNo: '', grossWeight: first.netWeight - 1 }];
+  assert.match(validateLineItems(invoice.items).join(' '), /chassis number is required/);
+  assert.match(validateLineItems(invoice.items).join(' '), /gross weight cannot be lower/);
+});
+test('stage creation enforces invoice chronology', () => {
+  assert.throws(() => createStageSnapshot(proforma(), { commercialInvoiceDate: '01-10-2026', lcDetails: { ...lc, lcDate: '30-09-2026' }, shippingDetails: shipped }), /before the proforma/);
+  assert.throws(() => createStageSnapshot(proforma(), { commercialInvoiceDate: '06-11-2026', lcDetails: { ...lc, lcDate: '07-11-2026' }, shippingDetails: shipped }), /LC date cannot be after/);
+});
+test('the legacy default application name migrates to Xbook', () => {
+  assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, appName: 'AutoExport' }).appName, 'Xbook');
+  assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, appName: 'Custom name' }).appName, 'Custom name');
+});

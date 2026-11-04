@@ -1,0 +1,157 @@
+/* Invoice stationery, based on the supplied Thattil Exports customs invoice. */
+.reference-invoice { --reference-font-size: 7pt; font-family: 'Times New Roman', Times, serif; color: #000; }
+.reference-invoice *, .reference-invoice svg { font-family: 'Times New Roman', Times, serif !important; }
+.invoice-sheet { box-sizing: border-box; width: 210mm; height: 297mm; padding: 8mm; margin: 0 auto 24px; display: flex; flex-direction: column; background: #fff; border: 1px solid #e4e4e7; box-shadow: 0 2px 5px #00000008; font-size: var(--reference-font-size); line-height: 1.12; overflow-wrap: anywhere; }
+.invoice-page-main { flex: 1; min-height: 0; }
+.invoice-letterhead { position: relative; isolation: isolate; height: 40mm; display: flex; align-items: center; gap: 4mm; padding: 6mm 12mm; background: linear-gradient(115deg, #cceafa, #bde2f5 75%, #9ac9e6); overflow: hidden; }
+.invoice-brand-symbol { width: 21mm; height: 21mm; flex-shrink: 0; position: relative; z-index: 2; }
+.invoice-letterhead-text { flex: 1; position: relative; z-index: 2; text-align: center; }
+.invoice-letterhead-text h1 { font-size: 27pt; font-weight: 800; color: #0b548d; line-height: 1; margin-bottom: 3mm; letter-spacing: -.5pt; }
+.invoice-letterhead-text p { font-size: var(--reference-font-size); line-height: 1.2; }
+.letterhead-chevron { position: absolute; top: 0; bottom: 0; right: 0; width: 42mm; z-index: 0; clip-path: polygon(55% 0, 100% 0, 100% 100%, 55% 100%, 0 50%); }
+.letterhead-chevron.light { background: #8bc1e2; right: 15mm; opacity: .65; }
+.letterhead-chevron.medium { background: #2f72b7; right: -15mm; }
+.letterhead-chevron.dark { background: #303e98; right: -25mm; top: 22mm; width: 39mm; transform: scaleY(-1); }
+.reference-invoice-title { text-align: center; font-size: 1em; font-weight: bold; padding: 1.3mm 2mm; margin-top: 1mm; border: .6pt solid #000; line-height: 1.1; }
+.reference-invoice-details { display: grid; grid-template-columns: 43% 57%; border: .6pt solid #000; border-top: 0; border-bottom: 0; font-size: .9em; }
+.reference-parties { border-right: .6pt solid #000; }
+.reference-parties section { padding: 2.1mm 3mm; }
+.reference-exporter { border-bottom: .6pt solid #000; }
+.reference-parties h3, .reference-bank h3 { font-size: 1em; font-weight: bold; text-decoration: underline; margin-bottom: 1.5mm; }
+.reference-parties p, .reference-routing dd, .reference-bank dd, .reference-declaration p { white-space: pre-line; }
+.reference-parties strong { display: block; margin-bottom: .6mm; }
+.reference-buyer-label { margin-top: 2mm; }
+.reference-routing { padding: 2.1mm 2mm; }
+.reference-routing > div { display: grid; grid-template-columns: 49% 51%; padding-bottom: .35mm; }
+.reference-routing dt { font-weight: bold; padding-right: 1mm; }
+.reference-goods-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 1em; }
+.reference-serial-col { width: 17%; }
+.reference-quantity-col { width: 9%; }
+.reference-description-col { width: 43%; }
+.reference-freight-col { width: 9%; }
+.reference-rate-col { width: 11%; }
+.reference-amount-col { width: 11%; }
+.reference-goods-table th, .reference-goods-table td { border-left: .6pt solid #000; border-right: .6pt solid #000; padding: 1.7mm 1.2mm; vertical-align: top; }
+.reference-goods-table th { font-weight: bold; text-align: center; border-top: .6pt solid #000; border-bottom: .6pt solid #000; padding: 2mm 1mm; font-size: .9em; }
+.reference-goods-table tbody tr { border-bottom: .35pt solid #aaa; }
+.reference-goods-table tbody tr:last-child { border-bottom: .6pt solid #000; }
+.reference-goods-table tbody td:nth-child(2) { border-right-color: #aaa; }
+.reference-serial { text-align: center; }
+.reference-serial > strong { display: block; font-size: .9em; margin-bottom: 2.5mm; }
+.reference-weights { font-size: .85em; }
+.reference-weights p { display: flex; justify-content: space-between; gap: 1mm; margin: 0 0 1mm; text-align: left; }
+.reference-weights p span:last-child { white-space: nowrap; }
+.reference-quantity { text-align: center; font-size: .9em; }
+.reference-quantity > strong { display: block; margin-bottom: 3mm; }
+.reference-description { text-align: left; }
+.reference-description > strong { font-weight: bold; }
+.reference-description p { margin: 0; }
+.reference-spare-row .reference-description { vertical-align: middle; }
+.reference-spare-row .reference-description > strong { display: block; margin-top: 1mm; }
+.reference-number { text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; font-size: .9em; white-space: nowrap; }
+.reference-continuation-strip { height: 6mm; padding-top: 0; padding-bottom: 2mm; background: linear-gradient(125deg, #cceafa 70%, #9ccce8 70%, #9ccce8 84%, #306eb6 84%); background-clip: content-box; }
+.reference-summary { font-size: .9em; }
+.reference-total-table { font-size: 1em; }
+.reference-total-table td { border-top: .6pt solid #000; border-bottom: .6pt solid #000; }
+.reference-total-line { font-weight: bold; text-align: right; }
+.reference-total-line td:first-child { text-align: center; }
+.reference-total-line td:not(:first-child) { white-space: nowrap; }
+.reference-total-weights > div { display: flex; flex-direction: row; justify-content: space-between; gap: 2mm; margin-bottom: 1.5mm; white-space: nowrap; }
+.reference-total-weights > div strong { font-size: .95em; }
+.reference-financials > strong { display: block; margin-bottom: 2.5mm; }
+.reference-financials dl > div { display: flex; justify-content: space-between; gap: 2mm; margin-bottom: .5mm; }
+.reference-financials dd { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.reference-grand-total { font-weight: bold; text-align: right; }
+.reference-grand-total td { white-space: nowrap; }
+.reference-amount-words { font-weight: bold; }
+.reference-bank-declaration { display: grid; grid-template-columns: 60% 40%; border: .6pt solid #000; border-top: 0; }
+.reference-bank { padding: 2mm 2mm 10mm; }
+.reference-bank dl > div { display: grid; grid-template-columns: 38% minmax(0, 62%); align-items: start; margin-bottom: .65mm; }
+.reference-bank dt { white-space: nowrap; }
+.reference-bank dd { padding-left: 1mm; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.reference-declaration { border-left: .6pt solid #000; display: flex; flex-direction: column; }
+.reference-declaration > div:first-child { padding: 2mm; border-bottom: .6pt solid #000; }
+.reference-declaration h3 { font-weight: bold; margin-bottom: 2mm; font-size: 1em; }
+.reference-signature { padding: 2mm; height: 29mm; box-sizing: border-box; text-align: center; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.reference-signature-space { height: 12mm; }
+.reference-page-footer { flex-shrink: 0; padding-top: 2mm; font-size: 8pt; }
+.reference-page-footer > div:first-child { display: flex; justify-content: space-between; gap: 3mm; padding-bottom: 1mm; }
+.reference-blue-strip { height: 10mm; background: linear-gradient(125deg, #cceafa 70%, #9ccce8 70%, #9ccce8 80%, #79b3db 80%, #79b3db 88%, #306eb6 88%); }
+.uploaded-document-header { width: 100%; height: 40mm; }
+.uploaded-document-footer { width: 100%; height: 10mm; }
+.uploaded-document-header img, .uploaded-document-footer img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.reference-invoice-details, .reference-goods-table th, .reference-serial > strong, .reference-weights, .reference-quantity, .reference-number, .reference-summary { font-size: 1em; }
+.support-title { padding: 4mm 0; text-align: center; }
+.support-title h2 { font-size: 15pt; font-weight: bold; margin-bottom: 3mm; }
+.support-title > p { display: flex; justify-content: space-between; font-size: 10pt; border-bottom: .5pt solid #000; padding-bottom: 2mm; }
+.support-body { font-size: var(--support-body-size, 12pt); line-height: 1.3; padding-top: 2mm; }
+.support-body [data-support-block] { padding-bottom: 3mm; }
+.support-body h3 { font-weight: bold; }
+.support-parties { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.support-facts { border: .5pt solid #000; }
+.support-facts > div { display: grid; grid-template-columns: 36% 64%; border-bottom: .25pt solid #bbb; }
+.support-facts > div:last-child { border-bottom: 0; }
+.support-facts dt { font-weight: bold; padding: 1.2mm 2mm; border-right: .5pt solid #000; }
+.support-facts dd { padding: 1.2mm 2mm; }
+.support-goods-row { border: .5pt solid #000; padding: 2mm; }
+.support-signatures { display: flex; justify-content: space-between; gap: 8mm; padding-top: 3mm; }
+.support-signatures > div { flex: 1; }
+.lut-title { padding-bottom: 6mm; }
+.lut-title h2 { font-size: 14pt; margin-bottom: 0; text-transform: none; }
+.lut-intro { text-align: justify; }
+.lut-chassis { font-size: 1.05em; }
+.lut-vehicle-facts { border: .7pt solid #000; }
+.lut-vehicle-facts > div { display: grid; grid-template-columns: 31% 69%; }
+.lut-vehicle-facts > div + div { border-top: .7pt solid #000; }
+.lut-vehicle-facts dt, .lut-vehicle-facts dd { padding: 3mm 2mm; }
+.lut-vehicle-facts dt { border-right: .7pt solid #000; }
+.lut-declare { padding-top: 1mm; font-size: 1.05em; }
+.lut-declaration { text-align: justify; }
+.lut-signature { padding-top: 8mm; line-height: 1.35; }
+.lut-seal-label { padding-top: 6mm; }
+.lut-seal-space { height: 24mm; max-width: 42mm; display: flex; align-items: center; justify-content: flex-start; overflow: hidden; }
+.document-seal-image { display: block; width: auto; max-width: 100%; height: auto; max-height: 100%; object-fit: contain; margin: 0 auto; }
+.lut-seal-space .document-seal-image { margin: 0; }
+.signature-space { display: flex; align-items: center; justify-content: flex-start; overflow: hidden; }
+.signature-space .document-seal-image { max-width: 38mm; max-height: 15mm; margin: 0; }
+.reference-signature .document-seal-image { max-width: 38mm; max-height: 23mm; }
+.noc-title { padding: 3mm 0 5mm; }
+.noc-title h2 { font-size: 13pt; margin: 0; }
+.noc-date { text-align: right; font-size: 1.05em; }
+.noc-addressee { line-height: 1.35; text-transform: uppercase; }
+.noc-addressee > p:first-child { margin-bottom: 2mm; }
+.noc-addressee strong { display: block; font-size: 1.05em; }
+.noc-addressee p:last-child { white-space: pre-line; }
+.noc-subject { font-weight: 500; }
+.noc-paragraph { text-align: justify; }
+.noc-vehicle-list { display: flex; flex-direction: column; gap: 2mm; }
+.noc-vehicle > strong { display: block; margin-bottom: 1mm; }
+.noc-vehicle ul { list-style: disc; padding-left: 7mm; }
+.noc-declaration > p { margin-bottom: 1mm; }
+.noc-declaration ol { list-style: decimal; padding-left: 7mm; }
+.noc-declaration li { padding-left: 2mm; margin-bottom: .8mm; text-align: justify; }
+.noc-closing { padding-top: 2mm; }
+.noc-signature-space { height: 18mm; }
+.bc-title { padding: 3mm 0 2mm; }
+.bc-title h2 { font-size: 14pt; margin: 0; }
+.bc-date { text-align: right; }
+.bc-section h3, .bc-vehicle h3, .bc-certification h3 { font-weight: bold; margin-bottom: 2mm; }
+.bc-detail-grid > div { display: grid; grid-template-columns: 27% 73%; align-items: start; margin-bottom: .5mm; }
+.bc-detail-grid dt { font-weight: 500; }
+.bc-detail-grid dd { min-width: 0; overflow-wrap: anywhere; }
+.bc-vehicle { break-inside: avoid; }
+.bc-certification ol { list-style: decimal; padding-left: 7mm; }
+.bc-certification li { padding-left: 2mm; margin-bottom: .8mm; text-align: justify; }
+.document-offscreen { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.invoice-measure { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.invoice-measure .invoice-sheet > * { flex-shrink: 0; }
+
+@media print {
+  @page invoice { size: A4 portrait; margin: 0; }
+  .reference-invoice { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .invoice-sheet { page: invoice; width: 210mm; height: 297mm; margin: 0; border: 0; box-shadow: none; break-after: page; page-break-after: always; }
+  .invoice-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .reference-goods-table tr, .reference-summary, .reference-bank-declaration { break-inside: avoid; }
+  .reference-goods-table thead { display: table-header-group; }
+  .invoice-letterhead, .reference-blue-strip, .reference-continuation-strip { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+}

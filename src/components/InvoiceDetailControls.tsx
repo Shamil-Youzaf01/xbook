@@ -1,0 +1,13 @@
+import { Plus, Trash2 } from 'lucide-react';
+import { ExportCase } from '../types/exportTypes';
+import { invoiceDetailRows } from '../utils/invoiceDetails';
+import { FormField } from './FormField';
+
+export function InvoiceDetailControls({ invoice, onChange }: { invoice: ExportCase; onChange: (updated: ExportCase) => void }) {
+  return <section className="surface form-section"><h2>Printed invoice-details section</h2><p className="muted">Control the party and invoice-details block above the goods table. Custom fields appear only inside this section on this invoice.</p>
+    <label className="checkbox-field"><input type="checkbox" checked={invoice.showInvoiceDetails !== false} onChange={e => onChange({ ...invoice, showInvoiceDetails: e.target.checked })} /><span>Show invoice-details section</span></label>
+    <div className="detail-toggle-grid">{invoiceDetailRows(invoice).map(row => <label className="checkbox-field" key={row.id}><input type="checkbox" checked={invoice.invoiceDetailVisibility?.[row.id] !== false} onChange={e => onChange({ ...invoice, invoiceDetailVisibility: { ...invoice.invoiceDetailVisibility, [row.id]: e.target.checked } })} /><span>{row.label}</span></label>)}</div>
+    <div className="section-heading"><h3 className="font-semibold">Custom fields</h3><button type="button" className="secondary-button" onClick={() => onChange({ ...invoice, invoiceDetailFields: [...(invoice.invoiceDetailFields || []), { id: crypto.randomUUID(), label: '', value: '', enabled: true }] })}><Plus size={15} />Create field</button></div>
+    {(invoice.invoiceDetailFields || []).map(field => <div className="custom-detail-field" key={field.id}><label className="checkbox-field"><input aria-label="Show custom field" type="checkbox" checked={field.enabled} onChange={e => onChange({ ...invoice, invoiceDetailFields: invoice.invoiceDetailFields!.map(f => f.id === field.id ? { ...f, enabled: e.target.checked } : f) })} /><span>Show</span></label><FormField label="Field name" required value={field.label} onChange={label => onChange({ ...invoice, invoiceDetailFields: invoice.invoiceDetailFields!.map(f => f.id === field.id ? { ...f, label } : f) })} /><FormField label="Field value" value={field.value} onChange={value => onChange({ ...invoice, invoiceDetailFields: invoice.invoiceDetailFields!.map(f => f.id === field.id ? { ...f, value } : f) })} /><button type="button" className="icon-button" aria-label={`Remove custom field ${field.label}`} onClick={() => onChange({ ...invoice, invoiceDetailFields: invoice.invoiceDetailFields!.filter(f => f.id !== field.id) })}><Trash2 size={16} /></button></div>)}
+  </section>;
+}

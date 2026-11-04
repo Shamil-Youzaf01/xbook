@@ -1,0 +1,19 @@
+services:
+  xbook:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DATABASE_PATH: /app/data/xbook.db
+      PDF_BROWSER_PATH: /usr/bin/chromium
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+      SETUP_TOKEN: ${SETUP_TOKEN:-}
+    volumes:
+      - xbook_data:/app/data
+    restart: unless-stopped
+
+volumes:
+  xbook_data:
