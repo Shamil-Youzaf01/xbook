@@ -70,10 +70,10 @@
 .invoices-page .page-heading > button { flex-shrink: 0; }
 .invoices-page .search-field { width: min(100%, 440px); }
 .proforma-list { table-layout: fixed; }
-.proforma-list th:nth-child(1) { width: 23%; }
-.proforma-list th:nth-child(2) { width: 35%; }
-.proforma-list th:nth-child(3) { width: 22%; }
-.proforma-list th:nth-child(4) { width: 20%; }
+.proforma-list th:nth-child(1) { width: 22%; }
+.proforma-list th:nth-child(2) { width: auto; }
+.proforma-list th:nth-child(3) { width: 150px; }
+.proforma-list th:nth-child(4) { width: 172px; }
 .proforma-list th:nth-child(3), .proforma-list td:nth-child(3) { text-align: right; }
 .proforma-list th:last-child, .proforma-list td:last-child { text-align: right; }
 .proforma-list td:nth-child(2) { overflow-wrap: anywhere; }
@@ -123,10 +123,54 @@
 .catalog-picker span { font-size: 12px; display: flex; gap: 10px; align-items: center; }
 .catalog-create-button { width: 100%; justify-content: center; margin-top: 14px; }
 .lock-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.proforma-list tbody tr { touch-action: pan-y; }
-.swipe-delete-button { width: 0 !important; padding-left: 0 !important; padding-right: 0 !important; opacity: 0; overflow: hidden; pointer-events: none; color: #fff !important; background: #dc2626 !important; transition: width .2s ease, padding .2s ease, opacity .2s ease; }
-.swipe-delete-button span { white-space: nowrap; }
-.proforma-list tr.delete-revealed .swipe-delete-button { width: 82px !important; padding: 8px 12px !important; opacity: 1; pointer-events: auto; }
+.proforma-list tbody tr { touch-action: pan-y; user-select: none; transition: background-color .18s ease; }
+.proforma-list tbody tr.delete-revealed { background: #fffafa; }
+.invoice-register { overflow: hidden; }
+.invoice-swipe-hint { display: flex; align-items: center; gap: 6px; color: #a1a1aa; font-size: 11px; }
+.invoice-actions { position: relative; width: 128px; height: 40px; margin-left: auto; overflow: hidden; }
+.invoice-actions-default, .invoice-actions-delete { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; gap: 4px; transition: transform .24s cubic-bezier(.22,1,.36,1), opacity .18s ease; will-change: transform; }
+.invoice-actions-default { opacity: calc(1 - var(--delete-progress)); transform: translate3d(calc(var(--delete-progress) * -24px),0,0); }
+.invoice-actions-delete { opacity: var(--delete-progress); transform: translate3d(calc((1 - var(--delete-progress)) * 24px),0,0); }
+.invoice-actions [inert] { pointer-events: none; }
+.invoice-actions.is-dragging > div { transition: none; }
+.invoice-action-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 40px; width: 40px; height: 40px; padding: 0; color: #92929e; border-radius: 7px; transition: background-color .16s ease, color .16s ease; }
+.invoice-action-button:hover { color: #4f46e5; background: #eef2ff; }
+.invoice-actions button:focus-visible { outline-offset: -2px; }
+.invoice-action-button.invoice-action-close { flex-basis: 36px; width: 36px; color: #a1a1aa; }
+.swipe-delete-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 88px; width: 88px; height: 40px; gap: 7px; padding: 0 10px; border: 1px solid #dc2626; border-radius: 7px; background: #dc2626; color: #fff; font-size: 12px; font-weight: 550; line-height: 1; white-space: nowrap; transition: background-color .16s ease, border-color .16s ease; }
+.swipe-delete-button svg { display: block; flex: 0 0 16px; }
+.swipe-delete-button span { display: block; line-height: 1; }
+.swipe-delete-button:hover { background: #b91c1c; border-color: #b91c1c; }
+
+.consignee-directory { overflow: hidden; }
+.consignee-directory .table-toolbar { padding: 18px 22px; }
+.consignee-directory-search { width: min(100%, 440px); min-height: 40px; transition: border-color .16s, box-shadow .16s; }
+.consignee-directory-search:focus-within { border-color: #a5b4fc; box-shadow: 0 0 0 3px #eef2ff; }
+.consignee-directory-search > svg { flex-shrink: 0; }
+.search-clear { display: grid; place-items: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 4px; color: #a1a1aa; }
+.search-clear:hover { background: #f4f4f5; color: #52525b; }
+.directory-count { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border: 1px solid #e8e8ed; border-radius: 20px; color: #71717a; font-size: 11px; white-space: nowrap; background: #fafafa; }
+.consignees-page .consignee-table { min-width: 0; table-layout: fixed; }
+.consignee-table th:first-child { width: 36%; }
+.consignee-table th:last-child { width: 164px; text-align: right; }
+.consignee-table td { padding: 22px; }
+.consignee-identity { display: flex; align-items: center; gap: 13px; min-width: 0; }
+.consignee-avatar { display: grid; place-items: center; flex: 0 0 40px; width: 40px; height: 40px; border: 1px solid #e0e7ff; border-radius: 11px; background: #eef2ff; color: #6366f1; font-size: 12px; font-weight: 650; letter-spacing: .3px; }
+.consignee-name { min-width: 0; overflow-wrap: anywhere; }
+.consignee-name strong { display: block; color: #27272a; font-size: 12px; font-weight: 600; line-height: 1.6; }
+.consignee-name > span { display: block; margin-top: 3px; color: #71717a; font-size: 11px; line-height: 1.5; }
+.consignee-address { display: flex; align-items: flex-start; gap: 8px; color: #71717a; }
+.consignee-address svg { flex: 0 0 15px; margin-top: 2px; color: #b0b0bb; }
+.consignee-address p { white-space: pre-line; overflow-wrap: anywhere; line-height: 1.7; }
+.consignee-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.consignee-actions button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; min-height: 36px; border-radius: 7px; transition: color .16s ease, background-color .16s ease, border-color .16s ease; }
+.consignee-edit-button { gap: 6px; padding: 7px 10px; background: #fff; border: 1px solid #e4e4e7; color: #52525b; font-size: 11px; }
+.consignee-edit-button:hover { background: #eef2ff; border-color: #c7d2fe; color: #4f46e5; }
+.consignee-delete-button { width: 34px; padding: 0; color: #a1a1aa; }
+.consignee-delete-button:hover { color: #dc2626; background: #fef2f2; }
+.consignee-empty { padding: 60px 24px; }
+.consignee-empty p { max-width: 360px; line-height: 1.7; }
+.directory-empty-icon { display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid #e4e4e7; border-radius: 16px; color: #818cf8; background: #fafaff; }
 .vehicle-document-picker { margin: 16px 0; padding: 16px; border: 1px solid #e4e4e7; border-radius: 12px; background: #fff; }
 .vehicle-document-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .vehicle-document-grid button { padding: 12px; border: 1px solid #e4e4e7; border-radius: 9px; text-align: left; background: #fafafa; }
@@ -246,6 +290,42 @@
   .document-studio { padding: 20px; }
   .data-table { min-width: 720px; }
   .document-download-actions { justify-content: flex-start; }
+}
+@media (max-width: 1024px) {
+  .invoices-page .proforma-list { display: block; min-width: 0; }
+  .proforma-list thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .proforma-list tbody { display: block; }
+  .proforma-list tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 9px 12px; align-items: center; padding: 16px 20px; border-bottom: 1px solid #f0f0f2; }
+  .proforma-list tbody tr:last-child { border-bottom: 0; }
+  .invoices-page .proforma-list td { padding: 0; border: 0; min-width: 0; text-align: left; }
+  .proforma-list td:first-child { grid-column: 1 / -1; grid-row: 1; }
+  .proforma-list td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; color: #71717a; line-height: 1.6; }
+  .proforma-list td:nth-child(3) { grid-column: 1; grid-row: 3; font-size: 14px; }
+  .proforma-list td:nth-child(4) { grid-column: 2; grid-row: 3; }
+  .proforma-list .invoice-list-amount p { display: inline; margin: 0 0 0 6px; font-size: 10px; }
+  .proforma-list .invoice-link { font-size: 13px; }
+}
+
+@media (max-width: 1024px) {
+  .consignee-directory .table-toolbar { padding: 15px; gap: 12px; }
+  .consignee-directory-search { width: 100%; }
+  .consignees-page .consignee-table { display: block; }
+  .consignee-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .consignee-table tbody { display: grid; gap: 12px; padding: 12px; background: #fafafa; }
+  .consignee-table tbody tr { display: grid; gap: 16px; padding: 17px; background: #fff; border: 1px solid #e8e8ed; border-radius: 10px; }
+  .consignees-page .consignee-table td { display: block; padding: 0; border: 0; }
+  .consignee-identity { align-items: flex-start; gap: 11px; }
+  .consignee-name strong { font-size: 13px; }
+  .consignee-address { padding-left: 2px; font-size: 12px; }
+  .consignee-actions { padding-top: 13px; border-top: 1px solid #f0f0f2; }
+  .consignee-actions button { min-height: 40px; }
+  .consignee-actions .consignee-edit-button { flex: 1; font-size: 12px; }
+  .consignee-actions .consignee-delete-button { width: 40px; }
+  .consignee-empty { padding: 40px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invoice-actions-default, .invoice-actions-delete, .proforma-list tbody tr { transition: none; }
 }
 @media (max-width: 767px) {
   body { font-size: 13px; }

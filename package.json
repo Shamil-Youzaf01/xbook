@@ -11,7 +11,8 @@
     "clean": "rm -rf dist server.js",
     "lint": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "node --import tsx --test tests/workflow.test.ts",
-    "test:browser": "node --import tsx tests/documents.browser.mjs"
+    "test:browser": "node --import tsx tests/documents.browser.mjs",
+    "test:lists": "node --import tsx tests/lists.browser.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
