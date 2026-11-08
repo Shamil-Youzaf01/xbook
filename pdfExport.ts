@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import type { Express } from 'express';
-import pptxgen from 'pptxgenjs';
+import { createEditablePowerPoint } from './pptxExport';
 
 export function findPdfBrowser() {
   const candidates = [process.env.PDF_BROWSER_PATH,
@@ -55,20 +55,7 @@ export function registerPdfExport(app: Express) {
       if (format === 'pdf') {
         output = await page.pdf({ format: 'A4', preferCSSPageSize: true, printBackground: true, tagged: true });
       } else {
-        const sheets = page.locator('.invoice-sheet');
-        const count = await sheets.count();
-        if (!count) throw new Error('No document pages found.');
-        const presentation = new pptxgen();
-        const width = 210 / 25.4, height = 297 / 25.4;
-        presentation.defineLayout({ name: 'A4', width, height });
-        presentation.layout = 'A4';
-        presentation.title = 'Export document';
-        presentation.subject = 'A4 document pages';
-        for (let index = 0; index < count; index++) {
-          const image = await sheets.nth(index).screenshot({ type: 'png', animations: 'disabled', timeout: 20000 });
-          presentation.addSlide().addImage({ data: `image/png;base64,${image.toString('base64')}`, x: 0, y: 0, w: width, h: height, altText: `Document page ${index + 1}` });
-        }
-        output = await presentation.write({ outputType: 'nodebuffer', compression: true }) as Buffer;
+        output = await createEditablePowerPoint(page, imageAssets);
       }
     } catch (error) {
       console.error(`${label} export failed:`, error instanceof Error ? error.message : 'Unknown error');

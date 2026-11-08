@@ -44,21 +44,38 @@ async function downloadStage(expectedCount, name) {
 
 async function downloadPowerPoint(buttonName, expectedFiles, name) {
   const expectedPages = await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet').count();
+  const expectedDocuments = await page.locator(expectedFiles === 1 ? '.document-preview[data-artifact-id]' : '[data-artifact-id]').evaluateAll(roots => roots.map(root => {
+    const result=[];
+    for(const sheet of root.querySelectorAll('article.invoice-sheet')) { const walker=document.createTreeWalker(sheet,NodeFilter.SHOW_TEXT); while(walker.nextNode()) {const node=walker.currentNode; if(node.textContent.trim() && !node.parentElement.closest('svg')) result.push(node.textContent);}}
+    return result;
+  }));
   const pending = page.waitForEvent('download', {timeout:180000}); await button(buttonName).click();
   const download = await pending; const file = path.join(directory, name+'-'+download.suggestedFilename()); await download.saveAs(file);
   const bytes = fs.readFileSync(file); const entries = unzipSync(bytes);
   const decks = expectedFiles === 1 ? [[download.suggestedFilename(),bytes]] : Object.entries(entries);
   assert.equal(decks.length,expectedFiles);
-  for (const [filename,content] of decks) {
+  for (const [deckIndex,[filename,content]] of decks.entries()) {
     assert.ok(filename.endsWith('.pptx'));
     const deck = unzipSync(content); const slides = Object.keys(deck).filter(key=>/^ppt\/slides\/slide\d+\.xml$/.test(key));
     assert.ok(slides.length>0); if (expectedFiles===1) assert.equal(slides.length,expectedPages);
     const presentation = Buffer.from(deck['ppt/presentation.xml']).toString(); assert.ok(presentation.includes('cx="7560000"') && presentation.includes('cy="10692000"'));
-    const pictures = Object.keys(deck).filter(key=>/^ppt\/media\/.*\.png$/.test(key)); assert.equal(pictures.length,slides.length);
-    for (const key of pictures) { const image = Buffer.from(deck[key]); assert.equal(image.subarray(1,4).toString(),'PNG'); assert.ok(image.readUInt32BE(16)>=1500); }
-    if(expectedFiles===1) fs.writeFileSync(path.join(directory, name+'-page.png'),deck[pictures[0]]);
+    const xml = slides.map(key => Buffer.from(deck[key]).toString());
+    const text = xml.map(value => value.split('<a:t>').slice(1).map(part=>part.split('</a:t>')[0]).join('')).join('');
+    const normalize = value => value.replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&quot;','"').replaceAll('&apos;',"'").replace(/\s+/g,'').toUpperCase();
+    const exported = normalize(text);
+    for(const expected of expectedDocuments[deckIndex]) assert.ok(exported.includes(normalize(expected)), 'Missing editable text: '+expected);
+    if(name==='default-stationery') assert.ok(xml.some(value=>value.includes('<a:custGeom>')), 'Default stationery must use native background shapes');
+    assert.ok(xml.every(value => value.includes('<p:txBody>')), 'Every slide must contain native editable text');
+    if (/INVOICE|UNDERTAKING/.test(filename)) assert.ok(xml.some(value => value.includes('Editable border')), 'Invoice borders must be native shapes');
+    assert.ok(xml.every(value => value.includes('Times New Roman')));
+    assert.ok(xml.every(value => [...value.matchAll(/<a:alpha val="([^"]+)"/g)].every(match => Number(match[1]) >= 0 && Number(match[1]) <= 100000)), 'PowerPoint opacity values must be valid');
+    const pics = xml.flatMap(value => [...value.matchAll(/<p:pic>[\s\S]*?<a:ext cx="(\d+)" cy="(\d+)"[\s\S]*?<\/p:pic>/g)]);
+    assert.ok(pics.every(match => Number(match[1])*Number(match[2]) < 7560000*10692000*.25), 'No full-page screenshot may replace editable document content');
+    if(filename.includes('INVOICE')) assert.ok(text.includes('DESCRIPTION OF GOODS'));
+    if(filename.includes('LETTER_OF_UNDERTAKING')) assert.ok(text.includes('CHASSIS NUMBER:'));
+    fs.writeFileSync(path.join(directory,filename),content);
   }
-  log(name+' PPTX downloads have valid A4 slides and high-resolution page images');
+  log(name+' PPTX downloads contain editable A4 text and native borders, with artwork-only images');
 }
 
 try {
@@ -99,7 +116,7 @@ try {
   await page.getByRole('button',{name:/Proforma & undertakings/}).click(); assert.equal(await button('Add saved item').count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Proforma locked')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:/Customs documents/}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); await field('BL date (DD-MM-YYYY)').fill('21-11-2026'); await field('Shipment date (DD-MM-YYYY)').fill('20-11-2026'); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(350); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
-  await button('Beneficiary certificate').click(); const certificate=await page.locator('.document-preview').textContent(); assert.ok(certificate.includes('QA-LC-123') && certificate.includes('MV QA VESSEL') && certificate.includes('22-11-2026')); assert.equal(await page.locator('[data-artifact-id^="noc:"]').count(),2); await checkPages(); await downloadStage(4,'final'); log('Individual vehicle NOCs and Beneficiary Certificate contain complete shipment details and preserve earlier versions');
+  await button('Beneficiary certificate').click(); const certificate=await page.locator('.document-preview').textContent(); assert.ok(certificate.includes('QA-LC-123') && certificate.includes('MV QA VESSEL') && certificate.includes('22-11-2026')); assert.equal(await page.locator('[data-artifact-id^="noc:"]').count(),2); await checkPages(); await downloadStage(4,'final'); log('Individual vehicle NOCs and Beneficiary Certificate contain complete shipment details and preserve earlier versions'); await downloadPowerPoint('Download all PPTX (4)', 4, 'final-set');
   await page.screenshot({ path:path.join(directory,'final-workflow.png') });
   await page.reload(); await page.locator('.invoice-link').first().click(); await button('Invoice details').click(); assert.equal(await page.locator('.custom-detail-field input[type=text]').first().inputValue(),'EXPORT REFERENCE'); log('Workflow and custom print fields survive reload');
   await nav('Invoices'); assert.equal(await page.locator('.invoice-link').filter({ hasText:'EXP-' }).count(),0); await page.locator('.invoice-link').filter({ hasText:'006-26-27' }).first().click(); await preview();
@@ -112,6 +129,10 @@ try {
   }
   log('Six download buttons have matching widths and usable heights on mobile, tablet, and desktop');
   assert.ok(exportPayloads.length >= 8); assert.ok(exportPayloads.every(payload => Object.keys(payload.images).length === 2 && !payload.html.includes('src="data:image/'))); log('Each PDF export sends only two unique stationery images, including multi-page files');
+  await nav('General');
+  for (const kind of ['header','footer']) await page.locator('.letterhead-upload').filter({has:page.locator('h3').filter({hasText:new RegExp('^'+kind+' image$')})}).getByRole('button',{name:'Remove',exact:true}).click();
+  await button('Save settings').click(); await nav('Invoices'); await page.locator('.invoice-link').filter({hasText:'006-26-27'}).first().click(); await preview();
+  await downloadPowerPoint('Download this PPTX',1,'default-stationery'); log('Default letterhead text and blue backgrounds remain editable');
   for (const viewport of [{width:390,height:844,name:'mobile'}, {width:768,height:1024,name:'tablet'}, {width:1440,height:1050,name:'desktop'}]) { await page.setViewportSize(viewport); await page.reload(); await page.locator('h1').filter({hasText:/^Invoices$/}).waitFor(); const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth); assert.ok(overflow <= 1, `${viewport.name} overflowed by ${overflow}px`); if (viewport.name === 'mobile') { await page.locator('.mobile-menu').click(); await page.waitForTimeout(250); const drawer = await page.locator('.sidebar').boundingBox(); assert.ok(drawer && drawer.x >= -1 && drawer.width <= viewport.width); await page.locator('.sidebar-collapse').click(); await button('Create invoice').click(); const modal = await page.locator('.modal-card').boundingBox(); assert.ok(modal && modal.width <= viewport.width); await page.getByRole('button',{name:'Close'}).click(); } await page.screenshot({path:path.join(directory,`responsive-${viewport.name}.png`),fullPage:true}); }
   log('Mobile, tablet, and desktop layouts fit without page overflow');
   assert.deepEqual(exceptions,[]); log('No browser runtime errors'); console.log('ARTIFACTS '+directory);

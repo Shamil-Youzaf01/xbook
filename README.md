@@ -31,7 +31,7 @@ Use the stage buttons above the invoice to revisit earlier versions. Invoice num
 
 Open an invoice, select **Preview & print**, and choose one of the documents available at its stage. **Print / Save PDF** prints the selected document. **Download this PDF** downloads it directly. **Download all PDFs** and **Download all PPTX** download the complete document set in the chosen format.
 
-PDF and PowerPoint downloads have separate buttons for the selected document and the complete document set. Multiple documents are packed into a ZIP in the chosen format. PowerPoint preserves each A4 printed page as a high-resolution image on its own portrait slide; text and tables inside those images are not editable.
+PDF and PowerPoint downloads have separate buttons for the selected document and the complete document set. Multiple documents are packed into a ZIP in the chosen format. PowerPoint exports each A4 printed page as native, editable text boxes, borders, and background shapes, preserving the print layout and pagination. Uploaded letterheads, logos, signatures, and seals remain images. Text is editable by line; changing prices or quantities in PowerPoint does not recalculate totals. Generate updated totals in Xbook before exporting.
 
 Documents use Times New Roman on A4 portrait pages with 8 mm margins. Invoice text defaults to **7 pt**, and letters default to 12 pt. These sizes are adjustable in General. Invoice stationery follows the supplied customs invoice, and totals and amount in words are calculated from saved invoice data. Supporting document wording is editable in General.
 
