@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, PointerEvent } from 'react';
-import { Plus, Search, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal, X, MoveHorizontal } from 'lucide-react';
+import { Plus, Search, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal, X } from 'lucide-react';
 import { ExportCase } from '../types/exportTypes';
 import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
 
@@ -78,7 +78,6 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
     <section className="surface invoice-register">
       <div className="table-toolbar">
         <div className="search-field"><Search size={17} /><input aria-label="Search invoices" placeholder="Search invoice or consignee…" value={search} onChange={e => { setSearch(e.target.value); closeActions(); }} /></div>
-        <p className="invoice-swipe-hint"><MoveHorizontal size={14} aria-hidden="true" />Swipe left for delete, or use <MoreHorizontal size={15} aria-label="More actions" /></p>
       </div>
       <div className="overflow-x-auto"><table className="data-table proforma-list">
         <thead><tr><th scope="col">Proforma invoice</th><th scope="col">Consignee</th><th scope="col">Amount</th><th scope="col">Actions</th></tr></thead>
