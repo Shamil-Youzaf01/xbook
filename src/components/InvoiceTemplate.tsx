@@ -3,6 +3,7 @@ import { AppSettings, CompanyInfo, ExportCase, ExportItem, isVehicleItem } from 
 import { calculateCaseSummary, formatCurrency, formatWeight } from '../utils/calculations';
 import { numberToWordsUSD } from '../utils/numberToWords';
 import { invoiceDetailRows } from '../utils/invoiceDetails';
+import { formatEngineDetails } from '../utils/engineDetails';
 import { stationeryReady } from '../utils/documentLayout';
 
 type InvoiceLine = { item: ExportItem; index: number };
@@ -31,7 +32,7 @@ function InvoiceDetails({ invoice }: { invoice: ExportCase }) {
     {invoice.showInvoiceDetails !== false && <div className="reference-invoice-details">
       <div className="reference-parties">
         <section className="reference-exporter"><h3>EXPORTER</h3><strong>{exporter.name}</strong><p>{exporter.address}</p></section>
-        <section><h3>CONSIGNEE</h3><strong>{consignee.name}</strong><p>{consignee.address}</p>{consignee.phone && <p>{consignee.phone}</p>}{consignee.email && <p>{consignee.email}</p>}
+        <section><h3>CONSIGNEE</h3><strong>{consignee.name}</strong><p>{consignee.address}</p>
           <h3 className="reference-buyer-label">BUYER (OTHER THAN CONSIGNEE)</h3><strong>{buyer.name}</strong><p>{buyer.address}</p>
         </section>
       </div>
@@ -55,7 +56,7 @@ function ItemRow({ line, symbol, showEngine }: { line: InvoiceLine; symbol: stri
   return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
     <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'Unit' : 'Units'}</strong><div>HSN Code:<br />{item.hsnCode}</div></td>
-    <td className="reference-description">{vehicle ? <><strong>{item.modelName}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {item.cc}</p>{item.engineType && <p>ENGINE TYPE: {item.engineType}</p>}<p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{item.description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
+    <td className="reference-description">{vehicle ? <><strong>{item.modelName}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{item.description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(item.amount, symbol)}</td>
   </tr>;
 }

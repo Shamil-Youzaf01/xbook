@@ -15,7 +15,7 @@ Without a configured Gemini key, automatic extraction is disabled. Xbook never i
 
 - **Invoices:** Create an invoice using a saved consignee. Add saved items, enter shipment-specific chassis and engine numbers, edit invoice details, then preview and print.
 - **Items:** Create, edit, duplicate, and save reusable vehicle models and spare parts. These records do not contain unique chassis or engine numbers.
-- **Consignees:** Save customer names, addresses, countries, and contact details for use in invoices.
+- **Consignees:** Save customer names, addresses, and optional buyer details for use in invoices.
 - **Company Info:** Edit exporter details, banking information, and the document signatory. Exporter and banking defaults are copied into new invoices; existing invoices retain their saved details.
 - **General:** Edit application and invoice defaults, upload header/footer images, adjust print sizes and supporting document wording, download a JSON backup, and review invoice activity.
 
@@ -29,7 +29,9 @@ Use the stage buttons above the invoice to revisit earlier versions. Invoice num
 
 ## Printing
 
-Open an invoice, select **Preview & print**, and choose one of the documents available at its stage. **Print / Save PDF** prints the selected document. **Download this PDF** downloads it directly. **Download stage files** downloads the stage's PDFs; multiple documents are packed into a ZIP, with a separate dated PDF for every vehicle undertaking.
+Open an invoice, select **Preview & print**, and choose one of the documents available at its stage. **Print / Save PDF** prints the selected document. **Download this PDF** downloads it directly. **Download all PDFs** and **Download all PPTX** download the complete document set in the chosen format.
+
+PDF and PowerPoint downloads have separate buttons for the selected document and the complete document set. Multiple documents are packed into a ZIP in the chosen format. PowerPoint preserves each A4 printed page as a high-resolution image on its own portrait slide; text and tables inside those images are not editable.
 
 Documents use Times New Roman on A4 portrait pages with 8 mm margins. Invoice text defaults to **7 pt**, and letters default to 12 pt. These sizes are adjustable in General. Invoice stationery follows the supplied customs invoice, and totals and amount in words are calculated from saved invoice data. Supporting document wording is editable in General.
 
@@ -40,7 +42,7 @@ The same header and footer repeat on every page of invoices, undertakings, NOCs,
 | Header | 194 × 40 mm | 2291 × 472 px |
 | Footer | 194 × 10 mm | 2291 × 118 px |
 
-Direct PDF downloads use a local headless Chrome/Edge renderer on the Express server. Chrome and Edge are detected in standard Windows locations; Linux Chrome/Chromium paths are also supported. If needed, set `PDF_BROWSER_PATH` to an installed browser executable. No additional API key is required. For hosted deployments, install a compatible Chromium browser and Times New Roman fonts on the server. The browser print option remains available if a server browser is unavailable.
+Direct PDF and PPTX downloads use a local headless Chrome/Edge renderer on the Express server. Chrome and Edge are detected in standard Windows locations; Linux Chrome/Chromium paths are also supported. If needed, set `PDF_BROWSER_PATH` to an installed browser executable. No additional API key is required. For hosted deployments, install a compatible Chromium browser and Times New Roman fonts on the server. The browser print option remains available if a server browser is unavailable.
 
 ## Storage
 

@@ -7,6 +7,18 @@ import { invoiceDetailRows } from '../src/utils/invoiceDetails';
 import { documentFilename } from '../src/utils/documentExport';
 import { isVehicleItem } from '../src/types/exportTypes';
 import { parseDocumentDate, validateLineItems } from '../src/utils/invoiceValidation';
+import { splitEngineDetails, formatEngineDetails } from '../src/utils/engineDetails';
+
+test('engine details split legacy values and print separate fields without duplicate units or fuel', () => {
+  assert.deepEqual(splitEngineDetails('2500 CC DIESEL ENGINE'), { cc: '2500', engineType: 'DIESEL ENGINE' });
+  assert.equal(formatEngineDetails('2500', 'DIESEL ENGINE'), '2500 CC DIESEL ENGINE');
+  assert.equal(formatEngineDetails('2500 CC DIESEL ENGINE', 'DIESEL ENGINE'), '2500 CC DIESEL ENGINE');
+  assert.equal(formatEngineDetails('2500 CC PETROL ENGINE', 'DIESEL ENGINE'), '2500 CC DIESEL ENGINE');
+  assert.equal(formatEngineDetails('349.32 CC PETROL ENGINE'), '349.32 CC PETROL ENGINE');
+  assert.equal(formatEngineDetails('2500 CC'), '2500 CC');
+  assert.equal(formatEngineDetails('', 'ELECTRIC MOTOR'), 'ELECTRIC MOTOR');
+  assert.equal(formatEngineDetails(), '');
+});
 
 function proforma() { return { ...structuredClone(INITIAL_DEFAULT_CASE), id: 'proforma-original', stage: 'PROFORMA' as const, lcDetails: { lcNo: '', lcDate: '' } }; }
 const lc = { lcNo: 'LC-2026-001', lcDate: '05-11-2026' };
@@ -47,7 +59,7 @@ test('new proformas use saved parties and numbering remains unique across stage 
   const invoice = createInvoice([INITIAL_DEFAULT_CASE], DEFAULT_COMPANY, DEFAULT_SETTINGS, party, 'Test shipment');
   assert.equal(invoice.stage, 'PROFORMA'); assert.equal(invoice.parties.consignee.name, party.name);
   assert.equal(invoice.workflowId, invoice.id); assert.equal(invoice.lcDetails!.lcNo, '');
-  const later = createStageSnapshot({ ...invoice, items: structuredClone(INITIAL_DEFAULT_CASE.items) }, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  const later = createStageSnapshot({ ...invoice, proformaDate: '04-11-2026', items: structuredClone(INITIAL_DEFAULT_CASE.items) }, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
   assert.notEqual(nextInvoiceNumbers([invoice, later], 'EXP-').proformaNo, invoice.proformaNo);
 });
 

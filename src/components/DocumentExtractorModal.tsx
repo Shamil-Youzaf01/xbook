@@ -11,6 +11,7 @@ import {
   Eye
 } from 'lucide-react';
 import { ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
+import { splitEngineDetails } from '../utils/engineDetails';
 import { validateChassisNumber, checkDuplicates } from '../utils/vinValidator';
 
 interface DocumentExtractorModalProps {
@@ -40,7 +41,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
   // Editable fields in verification column
   const [make, setMake] = useState(''); const [modelName, setModelName] = useState(''); const [mfgYear, setMfgYear] = useState('');
   const [chassisNo, setChassisNo] = useState(''); const [engineNo, setEngineNo] = useState(''); const [colour, setColour] = useState('');
-  const [cc, setCc] = useState(''); const [hsnCode, setHsnCode] = useState(''); const [netWeight, setNetWeight] = useState('');
+  const [cc, setCc] = useState(''); const [engineType, setEngineType] = useState(''); const [hsnCode, setHsnCode] = useState(''); const [netWeight, setNetWeight] = useState('');
   const [grossWeight, setGrossWeight] = useState(''); const [unitRate, setUnitRate] = useState(''); const [freight, setFreight] = useState('');
   useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [onClose]);
 
@@ -87,7 +88,8 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
           setChassisNo(d.chassisNo || '');
           setEngineNo(d.engineNo || '');
           setColour(d.colour || 'BLACK');
-          setCc(d.cc || '350 CC');
+          const engine = splitEngineDetails(d.cc || '', d.engineType || (d.fuelType ? `${d.fuelType} ENGINE` : ''));
+          setCc(engine.cc); setEngineType(engine.engineType);
           setHsnCode(d.hsnCode || '87113010');
           setNetWeight(String(d.netWeight ?? 180));
           setGrossWeight(String(d.grossWeight ?? 180));
@@ -121,7 +123,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
       chassisNo: chassisNo.trim().toUpperCase(),
       engineNo: engineNo.trim().toUpperCase(),
       colour: colour.trim().toUpperCase(),
-      cc: cc.trim().toUpperCase(),
+      ...splitEngineDetails(cc, engineType),
       hsnCode: hsnCode.trim(),
       units: 1,
       unitRate: rateNum,
@@ -346,7 +348,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Engine Capacity & Fuel
+                      CC
                     </label>
                     <input
                       type="text"
@@ -354,6 +356,11 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
                       onChange={(e) => setCc(e.target.value)}
                       className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600"
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">Engine type</label>
+                    <input type="text" value={engineType} onChange={e => setEngineType(e.target.value)} className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600" />
                   </div>
 
                   <div>

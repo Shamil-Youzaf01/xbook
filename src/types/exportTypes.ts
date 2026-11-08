@@ -52,7 +52,7 @@ export interface CatalogItem {
   itemType: ItemType;
   make: string;
   name: string; // e.g. "USED JAWA 42 BOBBER" or "LCB FORT KNOX TOP BOX"
-  cc?: string; // e.g. "334 CC PETROL ENGINE"
+  cc?: string; // e.g. "334"; legacy values may include CC and engine type
   engineType?: string;
   hsnCode: string;
   defaultNetWeight: number;

@@ -21,6 +21,7 @@
     "fflate": "^0.8.3",
     "lucide-react": "^0.546.0",
     "playwright-core": "^1.64.1",
+    "pptxgenjs": "^4.0.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "tsx": "^4.23.15"
@@ -37,5 +38,10 @@
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.5"
+  },
+  "overrides": {
+    "pptxgenjs": {
+      "image-size": "2.0.3"
+    }
   }
 }

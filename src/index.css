@@ -36,7 +36,7 @@
 .topbar > span:first-of-type { color: #a1a1aa; }
 .topbar strong { font-weight: 500; }
 .mobile-menu { display: none; }
-.page-content { max-width: 1360px; margin: 0 auto; padding: 36px 32px; }
+.page-content { width: 100%; max-width: 1360px; margin: 0 auto; padding: 36px 32px; }
 .page-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
 .eyebrow { color: #a1a1aa; font-size: 10px; font-weight: 600; letter-spacing: 1.6px; margin-bottom: 8px; }
 .page-heading h1, .invoice-heading h1 { font-size: 28px; font-weight: 650; letter-spacing: -1.1px; line-height: 1.25; color: #18181b; }
@@ -66,6 +66,18 @@
 .data-table tbody tr:hover { background: #fdfdff; }
 .invoice-link { display: flex; align-items: center; gap: 8px; color: #27272a; font-weight: 600; }
 .invoice-link svg { color: #a1a1aa; }
+.invoices-page .page-heading { align-items: flex-start; }
+.invoices-page .page-heading > button { flex-shrink: 0; }
+.invoices-page .search-field { width: min(100%, 440px); }
+.proforma-list { table-layout: fixed; }
+.proforma-list th:nth-child(1) { width: 23%; }
+.proforma-list th:nth-child(2) { width: 35%; }
+.proforma-list th:nth-child(3) { width: 22%; }
+.proforma-list th:nth-child(4) { width: 20%; }
+.proforma-list th:nth-child(3), .proforma-list td:nth-child(3) { text-align: right; }
+.proforma-list th:last-child, .proforma-list td:last-child { text-align: right; }
+.proforma-list td:nth-child(2) { overflow-wrap: anywhere; }
+.proforma-list .row-actions { justify-content: flex-end; }
 .row-actions { display: flex; gap: 5px; }
 .row-actions button, .icon-button { padding: 7px; color: #a1a1aa; border-radius: 5px; }
 .row-actions button:hover, .icon-button:hover { color: #4f46e5; background: #eef2ff; }
@@ -181,7 +193,10 @@
 .workflow-progress > div > button.active span { background: #eef2ff; border-color: #c7d2fe; }
 .stage-document-summary { margin-bottom: 22px; }
 .stage-document-summary h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
-.document-download-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.document-download-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.document-download-actions button { width: 100%; min-height: 44px; white-space: normal; line-height: 1.3; }
+.document-download-actions button svg { flex-shrink: 0; }
+.download-format-note { margin-top: 10px; }
 
 /* Document styles are shared by the preview and print output. */
 .document-studio { padding: 24px 32px 40px; --document-body-size: 12pt; --document-table-size: 10pt; }
@@ -247,7 +262,7 @@
   .topbar-account .secondary-button { width: 40px; height: 40px; padding: 0; font-size: 0; gap: 0; border-radius: 9px; }
   .mobile-menu { width: 40px; height: 40px; border-radius: 8px; }
   .page-content { padding: 20px 12px 30px; }
-  .page-heading { align-items: stretch; flex-direction: column; gap: 15px; margin-bottom: 20px; }
+  .page-heading, .invoices-page .page-heading { align-items: stretch; flex-direction: column; gap: 15px; margin-bottom: 20px; }
   .page-heading h1, .invoice-heading h1 { font-size: 23px; letter-spacing: -.7px; }
   .page-heading > button { width: 100%; min-height: 44px; }
   .summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

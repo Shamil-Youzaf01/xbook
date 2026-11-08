@@ -21,9 +21,9 @@ const button = name => page.getByRole('button', { name, exact: true });
 const field = name => name.startsWith('Upload ') ? page.getByLabel(name, { exact: true }) : page.locator('label').filter({ has: page.locator('span').filter({ hasText: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}(?: \\*)?$`) }) }).locator('input,select,textarea').last();
 const databaseValue = key => page.evaluate(async key => { const response = await fetch(`/api/state/${key}`); return (await response.json()).value; }, key);
 const data = () => databaseValue('autoexport_multi_cases_registry_v2');
-async function preview() { await button('Preview & print').click(); await page.locator('.document-download-actions .primary-button:enabled').waitFor(); }
+async function preview() { await button('Preview & print').click(); await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); }
 async function checkPages() {
-  const result = await page.evaluate(() => [...document.querySelectorAll('[data-artifact-id] > .reference-invoice > .invoice-sheet')].map(sheet => ({
+  const result = await page.evaluate(() => [...document.querySelectorAll('[data-artifact-id] .reference-invoice:not(.invoice-measure) > .invoice-sheet')].map(sheet => ({
     overflow: sheet.querySelector('.invoice-page-main').lastElementChild.getBoundingClientRect().bottom - sheet.querySelector('footer').getBoundingClientRect().top,
     header: !!sheet.querySelector('.uploaded-document-header img'), footer: !!sheet.querySelector('.uploaded-document-footer img'),
     font: [...sheet.querySelectorAll('*')].filter(el => el.textContent.trim()).every(el => getComputedStyle(el).fontFamily.includes('Times New Roman')),
@@ -33,13 +33,32 @@ async function checkPages() {
 }
 async function downloadStage(expectedCount, name) {
   const failure = page.locator('.document-studio [role=alert]').waitFor({ state: 'visible', timeout: 180000 }).then(async () => { throw new Error(await page.locator('.document-studio [role=alert]').textContent()); }, () => new Promise(() => {}));
-  const pending = Promise.race([page.waitForEvent('download', { timeout: 180000 }), failure]); await button(`Download separate PDFs (${expectedCount})`).click();
+  const pending = Promise.race([page.waitForEvent('download', { timeout: 180000 }), failure]); await button(`Download all PDFs (${expectedCount})`).click();
   const download = await pending; const file = path.join(directory, `${name}-${download.suggestedFilename()}`); await download.saveAs(file);
   const bytes = fs.readFileSync(file);
   if (expectedCount === 1) { assert.ok(bytes.subarray(0,4).toString() === '%PDF'); log('Customs document downloads as a PDF'); return; }
   const files = unzipSync(bytes); assert.equal(Object.keys(files).length, expectedCount);
   for (const [filename, pdf] of Object.entries(files)) { assert.equal(Buffer.from(pdf.subarray(0,4)).toString(), '%PDF'); fs.writeFileSync(path.join(directory, filename), pdf); }
   log(`${name} ZIP contains ${expectedCount} individual PDF files`); return files;
+}
+
+async function downloadPowerPoint(buttonName, expectedFiles, name) {
+  const expectedPages = await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet').count();
+  const pending = page.waitForEvent('download', {timeout:180000}); await button(buttonName).click();
+  const download = await pending; const file = path.join(directory, name+'-'+download.suggestedFilename()); await download.saveAs(file);
+  const bytes = fs.readFileSync(file); const entries = unzipSync(bytes);
+  const decks = expectedFiles === 1 ? [[download.suggestedFilename(),bytes]] : Object.entries(entries);
+  assert.equal(decks.length,expectedFiles);
+  for (const [filename,content] of decks) {
+    assert.ok(filename.endsWith('.pptx'));
+    const deck = unzipSync(content); const slides = Object.keys(deck).filter(key=>/^ppt\/slides\/slide\d+\.xml$/.test(key));
+    assert.ok(slides.length>0); if (expectedFiles===1) assert.equal(slides.length,expectedPages);
+    const presentation = Buffer.from(deck['ppt/presentation.xml']).toString(); assert.ok(presentation.includes('cx="7560000"') && presentation.includes('cy="10692000"'));
+    const pictures = Object.keys(deck).filter(key=>/^ppt\/media\/.*\.png$/.test(key)); assert.equal(pictures.length,slides.length);
+    for (const key of pictures) { const image = Buffer.from(deck[key]); assert.equal(image.subarray(1,4).toString(),'PNG'); assert.ok(image.readUInt32BE(16)>=1500); }
+    if(expectedFiles===1) fs.writeFileSync(path.join(directory, name+'-page.png'),deck[pictures[0]]);
+  }
+  log(name+' PPTX downloads have valid A4 slides and high-resolution page images');
 }
 
 try {
@@ -55,7 +74,8 @@ try {
   await button('Save settings').click(); await page.waitForTimeout(350);
   const settings = await databaseValue('autoexport_settings_v1');
   assert.equal(settings.headerImage.width,2291); assert.equal(settings.footerImage.height,118); log('7 pt default and both letterhead image uploads saved');
-  await nav('Items'); await button('Add item').click(); await field('Item type').selectOption('car'); await field('Item / model name').fill('USED QA CAR'); await field('Make / manufacturer').fill('QA MOTORS'); await field('HSN code').fill('8703'); await field('Default unit rate').fill('1250.50'); await button('Save item').click();
+  await nav('Consignees'); assert.equal(await page.locator('.data-table th').filter({hasText: /^Contact$/}).count(),0); await button('Add consignee').click(); assert.equal(await field('Phone').count(),0); assert.equal(await field('Email').count(),0); await button('Close').click(); log('Consignee form and directory omit phone and email');
+  await nav('Items'); await button('Add item').click(); await field('Item type').selectOption('car'); await field('Item / model name').fill('USED QA CAR'); await field('Make / manufacturer').fill('QA MOTORS'); await field('HSN code').fill('8703'); await field('CC').fill('2500'); await field('Engine type').fill('DIESEL ENGINE'); await field('Default unit rate').fill('1250.50'); await button('Save item').click();
   await nav('Invoices'); await button('Create invoice').click(); await page.locator('.consignee-search-results button').first().click(); await page.locator('.modal-card button[type=submit]').click();
   const catalog = await databaseValue('autoexport_master_item_catalog_v1');
   const bike = catalog.find(item => item.itemType === 'motorcycle'); const car = catalog.find(item => item.name === 'USED QA CAR'); const spare = catalog.find(item => item.itemType === 'spare');
@@ -64,23 +84,33 @@ try {
   await button('Invoice details').click(); await field('Proforma date (DD-MM-YYYY)').fill('12-11-2026');
   await page.getByLabel('GST',{ exact:true }).uncheck(); await button('Create field').click(); await field('Field name').fill('EXPORT REFERENCE'); await field('Field value').fill('QA-REFERENCE-42'); await button('Save invoice details').click();
   const original = (await data())[0]; assert.equal(original.stage,'PROFORMA');
-  await preview(); assert.equal(await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-invoice-title').textContent(),'PROFORMA INVOICE');
-  assert.ok(!(await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
+  await preview(); assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'PROFORMA INVOICE');
+  assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),3); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
+  const descriptions = await page.locator('.document-preview .reference-description').allTextContents(); assert.ok(descriptions.some(text => text.includes('CC: 2500 CC DIESEL ENGINE'))); assert.ok(descriptions.every(text => !text.includes('ENGINE TYPE:'))); log('Separate capacity and engine type print on one line');
+  await downloadPowerPoint('Download this PPTX', 1, 'proforma-invoice');
+  await downloadPowerPoint('Download all PPTX (3)', 3, 'proforma-set');
   const proformaZip = await downloadStage(3,'proforma'); const contracts = Object.keys(proformaZip).filter(name=>name.includes('LETTER_OF_UNDERTAKING')); assert.equal(contracts.length,2); assert.ok(contracts.every(name=>name.startsWith('007-26-27')));
-  await button('Invoice details').click(); await field('Show invoice-details section').uncheck(); await button('Save invoice details').click(); await preview(); assert.equal(await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-invoice-details').count(),0);
+  await button('Invoice details').click(); await field('Show invoice-details section').uncheck(); await button('Save invoice details').click(); await preview(); assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-details').count(),0);
   await button('Invoice details').click(); await field('Show invoice-details section').check(); await button('Save invoice details').click(); log('Whole invoice-details section can be hidden and restored');
   await button('Create customs documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('18-11-2026'); await field('LC number / code').fill('QA-LC-123'); await field('LC date (DD-MM-YYYY)').fill('15-11-2026'); await page.getByLabel('The proforma is approved and the LC has been received.').check(); await button('Create customs set').click();
-  await page.locator('.document-download-actions .primary-button:enabled').waitFor(); await page.waitForTimeout(350); let saved = await data(); assert.equal(saved.filter(c=>c.sourceInvoiceId === original.id).length,1); const customs = saved.find(c=>c.stage==='CUSTOMS' && c.sourceInvoiceId === original.id); assert.ok(customs); assert.deepEqual(customs.shippingDetails,{vesselName:'',containerNo:'',blNo:''}); assert.equal(saved.find(c=>c.id===original.id).stage,'PROFORMA');
-  assert.equal(await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-invoice-title').textContent(),'COMMERCIAL INVOICE & PACKAGING LIST'); assert.ok((await page.locator('.document-preview > .reference-invoice > .invoice-sheet .reference-routing').textContent()).includes('QA-LC-123')); assert.equal(await page.locator('[data-artifact-id]').count(),1); await checkPages(); await downloadStage(1,'customs'); log('Approved proforma copied to customs with LC and blank shipping fields');
+  await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(350); let saved = await data(); assert.equal(saved.filter(c=>c.sourceInvoiceId === original.id).length,1); const customs = saved.find(c=>c.stage==='CUSTOMS' && c.sourceInvoiceId === original.id); assert.ok(customs); assert.deepEqual(customs.shippingDetails,{vesselName:'',containerNo:'',blNo:''}); assert.equal(saved.find(c=>c.id===original.id).stage,'PROFORMA');
+  assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'COMMERCIAL INVOICE & PACKAGING LIST'); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-LC-123')); assert.equal(await page.locator('[data-artifact-id]').count(),1); await checkPages(); await downloadStage(1,'customs'); log('Approved proforma copied to customs with LC and blank shipping fields');
   await page.getByRole('button',{name:/Proforma & undertakings/}).click(); assert.equal(await button('Add saved item').count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Proforma locked')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:/Customs documents/}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); await field('BL date (DD-MM-YYYY)').fill('21-11-2026'); await field('Shipment date (DD-MM-YYYY)').fill('20-11-2026'); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
-  await page.locator('.document-download-actions .primary-button:enabled').waitFor(); await page.waitForTimeout(350); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
+  await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(350); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
   await button('Beneficiary certificate').click(); const certificate=await page.locator('.document-preview').textContent(); assert.ok(certificate.includes('QA-LC-123') && certificate.includes('MV QA VESSEL') && certificate.includes('22-11-2026')); assert.equal(await page.locator('[data-artifact-id^="noc:"]').count(),2); await checkPages(); await downloadStage(4,'final'); log('Individual vehicle NOCs and Beneficiary Certificate contain complete shipment details and preserve earlier versions');
   await page.screenshot({ path:path.join(directory,'final-workflow.png') });
   await page.reload(); await page.locator('.invoice-link').first().click(); await button('Invoice details').click(); assert.equal(await page.locator('.custom-detail-field input[type=text]').first().inputValue(),'EXPORT REFERENCE'); log('Workflow and custom print fields survive reload');
   await nav('Invoices'); assert.equal(await page.locator('.invoice-link').filter({ hasText:'EXP-' }).count(),0); await page.locator('.invoice-link').filter({ hasText:'006-26-27' }).first().click(); await preview();
-  assert.ok(await page.locator('.document-preview > .reference-invoice > .invoice-sheet').count() > 1); await checkPages(); await downloadStage(5,'multipage'); log('Long invoices repeat stationery on every printed page');
+  assert.ok(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet').count() > 1); await checkPages(); await downloadStage(5,'multipage'); log('Long invoices repeat stationery on every printed page');
+  await downloadPowerPoint('Download this PPTX', 1, 'multipage-invoice');
+  for (const viewport of [{width:390,height:844}, {width:768,height:1024}, {width:1440,height:1050}]) {
+    await page.setViewportSize(viewport);
+    const layout = await page.locator('.document-download-actions').evaluate(root => ({width: root.getBoundingClientRect().width, buttons: [...root.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return {width:r.width, height:r.height}; })}));
+    assert.equal(layout.buttons.length,6); assert.ok(Math.max(...layout.buttons.map(b=>b.width)) - Math.min(...layout.buttons.map(b=>b.width)) < 1); assert.ok(layout.buttons.every(b=>b.height>=44));
+  }
+  log('Six download buttons have matching widths and usable heights on mobile, tablet, and desktop');
   assert.ok(exportPayloads.length >= 8); assert.ok(exportPayloads.every(payload => Object.keys(payload.images).length === 2 && !payload.html.includes('src="data:image/'))); log('Each PDF export sends only two unique stationery images, including multi-page files');
   for (const viewport of [{width:390,height:844,name:'mobile'}, {width:768,height:1024,name:'tablet'}, {width:1440,height:1050,name:'desktop'}]) { await page.setViewportSize(viewport); await page.reload(); await page.locator('h1').filter({hasText:/^Invoices$/}).waitFor(); const overflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth); assert.ok(overflow <= 1, `${viewport.name} overflowed by ${overflow}px`); if (viewport.name === 'mobile') { await page.locator('.mobile-menu').click(); await page.waitForTimeout(250); const drawer = await page.locator('.sidebar').boundingBox(); assert.ok(drawer && drawer.x >= -1 && drawer.width <= viewport.width); await page.locator('.sidebar-collapse').click(); await button('Create invoice').click(); const modal = await page.locator('.modal-card').boundingBox(); assert.ok(modal && modal.width <= viewport.width); await page.getByRole('button',{name:'Close'}).click(); } await page.screenshot({path:path.join(directory,`responsive-${viewport.name}.png`),fullPage:true}); }
   log('Mobile, tablet, and desktop layouts fit without page overflow');
