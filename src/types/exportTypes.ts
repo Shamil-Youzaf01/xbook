@@ -6,8 +6,8 @@ export interface BaseItem {
   id: string;
   itemType: ItemType;
   hsnCode: string;
-  netWeight: number; // in KG
-  grossWeight: number; // in KG
+  netWeight: number; // KG per vehicle, or per piece for spares
+  grossWeight: number; // KG per vehicle, or per piece for spares
   units: number;
   unitRate: number; // in USD or invoice currency
   freight: number; // in USD

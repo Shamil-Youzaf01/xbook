@@ -3,6 +3,7 @@ import type { CSSProperties, PointerEvent } from 'react';
 import { Plus, Search, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal, X } from 'lucide-react';
 import { ExportCase } from '../types/exportTypes';
 import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
+import { invoiceRegisterEntries } from '../utils/invoiceRegister';
 
 type Swipe = { id: string; pointerId: number; x: number; y: number; open: boolean; horizontal: boolean };
 
@@ -12,7 +13,7 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
   const [dragged, setDragged] = useState<{ id: string; progress: number } | null>(null);
   const dragStart = useRef<Swipe | null>(null);
   const suppressClickUntil = useRef(0);
-  const proformas = cases.filter(invoice => invoice.stage === 'PROFORMA');
+  const proformas = invoiceRegisterEntries(cases);
   const filtered = proformas.filter(proforma => {
     const workflow = cases.filter(document => (document.workflowId || document.id) === (proforma.workflowId || proforma.id));
     return (workflow.map(document => document.commercialInvoiceNo + ' ' + document.proformaNo).join(' ') + ' ' + proforma.parties.consignee.name).toLowerCase().includes(search.trim().toLowerCase());

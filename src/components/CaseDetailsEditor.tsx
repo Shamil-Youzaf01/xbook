@@ -17,7 +17,12 @@ export function CaseDetailsEditor({ currentCase, cases, consignees, onSaveCase }
     if (draft.stage !== 'PROFORMA' && (!draft.lcDetails?.lcNo.trim() || !parseDocumentDate(draft.lcDetails?.lcDate || ''))) { setError('Enter a valid LC number and date.'); return; }
     if (draft.stage === 'FINAL' && (!parseDocumentDate(draft.shippingDetails.blDate || '') || !parseDocumentDate(draft.shippingDetails.shipmentDate || ''))) { setError('Enter valid BL and shipment dates.'); return; }
     const itemErrors = validateLineItems(draft.items); if (draft.items.length && itemErrors.length) { setError(itemErrors.join(' ')); return; }
-    if (cases.some(c => c.id !== draft.id && ((c.stage === draft.stage && c.commercialInvoiceNo === draft.commercialInvoiceNo.trim()) || (c.proformaNo === draft.proformaNo.trim() && (c.workflowId || c.id) !== (draft.workflowId || draft.id))))) { setError('This invoice or proforma number is already in use.'); return; }
+    const commercialConflict = cases.find(c => c.id !== draft.id && c.stage === draft.stage && c.commercialInvoiceNo === draft.commercialInvoiceNo.trim());
+    const proformaConflict = cases.find(c => c.id !== draft.id && c.proformaNo === draft.proformaNo.trim() && (c.workflowId || c.id) !== (draft.workflowId || draft.id));
+    const conflicts: string[] = [];
+    if (commercialConflict) conflicts.push(`Commercial invoice number "${draft.commercialInvoiceNo.trim()}" is already used by "${commercialConflict.caseTitle}" (${commercialConflict.stage}).`);
+    if (proformaConflict) conflicts.push(`Proforma number "${draft.proformaNo.trim()}" is already used by another workflow: "${proformaConflict.caseTitle}" (${proformaConflict.stage}, commercial invoice ${proformaConflict.commercialInvoiceNo}).`);
+    if (conflicts.length) { setError(conflicts.join(' ')); return; }
     onSaveCase({ ...draft, commercialInvoiceNo: draft.commercialInvoiceNo.trim(), proformaNo: draft.proformaNo.trim() }); setSaved(true); toast.success('Invoice details saved.');
   }}>
     <section className="surface form-section"><h2>Invoice details</h2><div className="form-grid">

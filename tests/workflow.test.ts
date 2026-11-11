@@ -1,4 +1,6 @@
 import test from 'node:test';
+import { calculateCaseSummary, calculateItemWeights } from '../src/utils/calculations';
+import { invoiceRegisterEntries } from '../src/utils/invoiceRegister';
 import assert from 'node:assert/strict';
 import { createInvoice, DEFAULT_COMPANY, DEFAULT_SETTINGS, normalizeSettings, nextInvoiceNumbers } from '../src/data/appDefaults';
 import { INITIAL_DEFAULT_CASE } from '../src/data/defaultCase';
@@ -22,7 +24,31 @@ test('engine details split legacy values and print separate fields without dupli
 
 function proforma() { return { ...structuredClone(INITIAL_DEFAULT_CASE), id: 'proforma-original', stage: 'PROFORMA' as const, lcDetails: { lcNo: '', lcDate: '' } }; }
 const lc = { lcNo: 'LC-2026-001', lcDate: '05-11-2026' };
+
+test('weights use unit quantities for vehicles and spares independently of box counts', () => {
+  const invoice = proforma();
+  const vehicle = { ...invoice.items.find(isVehicleItem)!, units: 2, netWeight: 187, grossWeight: 190, amount: 3960 };
+  const spare = { id: 'boxed', itemType: 'spare' as const, description: 'Parts', hsnCode: '87141090', units: 15, boxCount: 4, netWeight: 4.5, grossWeight: 5.1, unitRate: 10, freight: 7, amount: 150 };
+  assert.deepEqual(calculateItemWeights(vehicle), { netWeight: 374, grossWeight: 380 });
+  assert.deepEqual(calculateItemWeights(spare), { netWeight: 67.5, grossWeight: 76.5 });
+  invoice.items = [vehicle, spare];
+  const summary = calculateCaseSummary(invoice);
+  assert.equal(summary.totalNetWeight, 441.5);
+  assert.equal(summary.totalGrossWeight, 456.5);
+  assert.equal(summary.fobAmount, 4110);
+  assert.deepEqual(calculateItemWeights({ ...spare, units: 30, boxCount: 1 }), { netWeight: 135, grossWeight: 153 });
+});
 const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100', blDate: '10-11-2026', shipmentDate: '10-11-2026' };
+
+test('register shows restored later stages without proformas and groups linked stages', () => {
+  const customs = { ...proforma(), id: 'legacy-customs', stage: 'CUSTOMS' as const };
+  const final = { ...proforma(), id: 'legacy-final', stage: 'FINAL' as const };
+  assert.deepEqual(invoiceRegisterEntries([customs, final]), [customs, final]);
+  const original = proforma();
+  const linked = { ...customs, workflowId: original.id };
+  assert.deepEqual(invoiceRegisterEntries([linked, original]), [original]);
+  assert.deepEqual(invoiceRegisterEntries([original, linked]), [original]);
+});
 
 test('customs is a separate snapshot with LC and blank shipping, preserving the proforma', () => {
   const original = proforma(); const before = structuredClone(original);

@@ -14,6 +14,14 @@ export interface CaseSummary {
   unitSummaryText: string; // e.g. "8 BIKES & 92 BOXES"
 }
 
+export function calculateItemWeights(item: ExportItem) {
+  const quantity = Number(item.units) || 0;
+  return {
+    netWeight: Math.round((Number(item.netWeight) || 0) * quantity * 1000) / 1000,
+    grossWeight: Math.round((Number(item.grossWeight) || 0) * quantity * 1000) / 1000,
+  };
+}
+
 export function calculateCaseSummary(exportCase: ExportCase): CaseSummary {
   let vehicleCount = 0;
   let spareCount = 0;
@@ -32,8 +40,9 @@ export function calculateCaseSummary(exportCase: ExportCase): CaseSummary {
       totalBoxes += item.boxCount || 0;
     }
     totalUnits += item.units;
-    totalNetWeight += Number(item.netWeight) || 0;
-    totalGrossWeight += Number(item.grossWeight) || 0;
+    const weights = calculateItemWeights(item);
+    totalNetWeight += weights.netWeight;
+    totalGrossWeight += weights.grossWeight;
     fobAmount += Number(item.amount) || (Number(item.units) * Number(item.unitRate));
     totalFreight += Number(item.freight) || 0;
   }
