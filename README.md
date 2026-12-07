@@ -60,6 +60,32 @@ npm start
 
 `npm run lint` performs TypeScript checks. The production server serves `dist` and retains the document extraction and PDF export endpoints. Restart the Express server after server-side changes.
 
+## Free deployment with Render + Neon
+
+Use the repository's `render.yaml` Blueprint to run the full app on Render Free, with accounts and saved data in Neon PostgreSQL. The Docker image includes Chromium for PDF/PPTX export. Local development still uses SQLite unless `DATABASE_URL` is set. Render refuses to start without `DATABASE_URL` to prevent saving data to ephemeral disk.
+
+1. Create a free project at https://console.neon.tech. Choose a region near your Render service. In **Connect**, enable connection pooling and copy the PostgreSQL connection string, keeping its SSL parameters (`sslmode=require` and `channel_binding=require`). Treat it as a password.
+2. Push these changes to your GitHub repository. In https://dashboard.render.com, select **New > Blueprint**, connect the repository, and select its `render.yaml`. Confirm the service plan is **Free**.
+3. When Render asks for `DATABASE_URL`, paste the Neon connection string. No Render database or persistent disk is needed. The Blueprint configures production mode, public binding, port 10000, `/health`, and generates a random `SETUP_TOKEN`.
+4. Wait for the deployment to become healthy. Open `https://YOUR-SERVICE.onrender.com/health`; it should return `{"status":"ok"}`. Then open the main URL. Find `SETUP_TOKEN` under the Render service's **Environment** settings and use it to create your owner account. Keep this token private.
+5. Optionally add `GEMINI_API_KEY` in Render's environment settings for document extraction. The application works without it for manual entry. Never put secrets in GitHub or `render.yaml`.
+6. Create a sample invoice, sign out/in, and confirm it remains saved. Check PDF and PPTX downloads. Render Free has limited RAM; if a large export exceeds it, use the browser's **Print / Save PDF** option.
+
+Render Free sleeps after 15 minutes without inbound traffic, and waking takes about a minute. Its local disk is temporary; Neon stores the application data independently. Both providers have free-tier usage limits. See https://render.com/docs/free and https://neon.com/pricing. PDF/PPTX files are generated on demand rather than stored on Render's disk.
+
+### Preserve existing Railway data
+
+Do not delete the Railway service or volume until you verify the migrated records. If you have existing accounts or invoices, migrate **before** creating an owner account on the new deployment:
+
+1. Obtain a consistent SQLite backup from the old host. Use SQLite's backup command/API, or stop writes and checkpoint/stop the old server before copying the database. Copying only a live `.db` file can omit recent WAL writes. The Railway Docker default was `/app/data/xbook.db`.
+2. On a trusted local machine, set `DATABASE_URL` to the new Neon connection string using an ignored `.env` file or your shell. Run `npm run migrate:sqlite -- "C:/path/to/xbook-backup.db"`.
+3. The script creates the schema, requires an empty destination, and copies accounts, password hashes, and all saved application state in one transaction. It does not copy sessions. Sign in to Render with your existing user ID and password.
+4. Verify your invoice count, company information, settings, and exports before retiring Railway. Keep the backup private and outside the repository. If the expired Railway account prevents access, recover the volume through Railway before removing the service.
+
+### Database checks
+
+`npm run test:database` tests an isolated temporary SQLite database. To run the same account/session/concurrent-save checks on PostgreSQL, set `TEST_DATABASE_URL` to an **empty disposable test database**, then run that command. Do not use a production connection string: the tests create an owner and records. The tests do not read your normal `DATABASE_URL`.
+
 ## Fast deployment with Railway
 
 Xbook includes a production `Dockerfile`, `/health` endpoint, Chromium PDF renderer, and `railway.json`. Push this directory to a private GitHub repository, create a Railway project from that repository, and Railway will detect the Dockerfile automatically.

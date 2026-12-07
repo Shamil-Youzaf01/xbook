@@ -12,7 +12,9 @@
     "lint": "node node_modules/typescript/bin/tsc --noEmit",
     "test": "node --import tsx --test tests/workflow.test.ts",
     "test:browser": "node --import tsx tests/documents.browser.mjs",
-    "test:lists": "node --import tsx tests/lists.browser.mjs"
+    "test:lists": "node --import tsx tests/lists.browser.mjs",
+    "test:database": "node --import tsx --test tests/database.test.ts",
+    "migrate:sqlite": "node --import tsx scripts/migrate-sqlite.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -21,6 +23,7 @@
     "express": "^4.21.2",
     "fflate": "^0.8.3",
     "lucide-react": "^0.546.0",
+    "pg": "^8.23.1",
     "playwright-core": "^1.64.1",
     "pptxgenjs": "^4.0.1",
     "react": "^19.0.1",
@@ -32,6 +35,7 @@
     "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.2.1",

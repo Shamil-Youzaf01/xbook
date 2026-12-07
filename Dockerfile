@@ -16,7 +16,7 @@ ENV NODE_ENV=production \
     PDF_BROWSER_PATH=/usr/bin/chromium
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/server.ts /app/authDatabase.ts /app/pdfExport.ts /app/pptxExport.ts ./
+COPY --from=builder /app/server.ts /app/authDatabase.ts /app/database.ts /app/pdfExport.ts /app/pptxExport.ts ./
 COPY --from=builder /app/src/utils/stateValidation.ts ./src/utils/stateValidation.ts
 COPY --from=builder /app/package.json ./package.json
 RUN mkdir -p /app/data
