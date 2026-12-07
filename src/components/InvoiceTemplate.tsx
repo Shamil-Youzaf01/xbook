@@ -33,7 +33,7 @@ function InvoiceDetails({ invoice }: { invoice: ExportCase }) {
       <div className="reference-parties">
         <section className="reference-exporter"><h3>EXPORTER</h3><strong>{exporter.name}</strong><p>{exporter.address}</p></section>
         <section><h3>CONSIGNEE</h3><strong>{consignee.name}</strong><p>{consignee.address}</p>
-          <h3 className="reference-buyer-label">BUYER (OTHER THAN CONSIGNEE)</h3><strong>{buyer.name}</strong><p>{buyer.address}</p>
+          {(buyer.name.trim() || buyer.address.trim()) && <><h3 className="reference-buyer-label">BUYER (OTHER THAN CONSIGNEE)</h3><strong>{buyer.name}</strong><p>{buyer.address}</p></>}
         </section>
       </div>
       <dl className="reference-routing">{details.map(row => <div key={row.id}><dt>{row.label}</dt><dd><span aria-hidden="true">: </span>{row.value || '\u00a0'}</dd></div>)}</dl>

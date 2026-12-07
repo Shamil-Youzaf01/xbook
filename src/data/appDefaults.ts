@@ -49,7 +49,7 @@ export function createInvoice(cases: ExportCase[], company: CompanyInfo, setting
     ...nextInvoiceNumbers(cases, settings.invoicePrefix),
     proformaDate: localDate(), commercialInvoiceDate: localDate(),
     proformaValidity: settings.proformaValidity, stage: 'PROFORMA',
-    parties: { exporter: { ...company.exporter }, consignee: { ...party }, buyer: { name: buyerName?.trim() || party.name, address: buyerAddress?.trim() || party.address, country: '' } },
+    parties: { exporter: { ...company.exporter }, consignee: { ...party }, buyer: { name: buyerName?.trim() || '', address: buyerAddress?.trim() || '', country: '' } },
     bankDetails: { ...company.bankDetails },
     routing: { portOfLoading: settings.portOfLoading, portOfDischarge: settings.portOfDischarge || 'COLOMBO, SRI LANKA', countryOfOrigin: settings.countryOfOrigin, paymentTerms: settings.paymentTerms, incoterms: settings.incoterms, partialShipment: 'ALLOWED', transhipment: 'ALLOWED' },
     shippingDetails: { vesselName: '', containerNo: '', blNo: '' },
