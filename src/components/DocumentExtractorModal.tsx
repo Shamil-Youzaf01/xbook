@@ -40,7 +40,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
 
   const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [sourceDocName, setSourceDocName] = useState('No document uploaded');
-  const [extractedNote, setExtractedNote] = useState<string>('Upload a source document, then verify every extracted field before inserting it.');
+  const [extractedNote, setExtractedNote] = useState<string>('Upload an image or PDF (up to 25 pages and 25 MB), then verify every extracted field before inserting it.');
 
   // Editable fields in verification column
   const [make, setMake] = useState(''); const [modelName, setModelName] = useState(''); const [mfgYear, setMfgYear] = useState('');
@@ -60,7 +60,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file || isExtracting) return;
-    if (file.size > 10 * 1024 * 1024) { setExtractionError('Choose a document smaller than 10 MB.'); return; }
+    if (file.size > 25 * 1024 * 1024) { setExtractionError('Choose a document no larger than 25 MB.'); return; }
     if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type) && !/\.(png|jpe?g|webp|pdf)$/i.test(file.name)) { setExtractionError('Choose a PNG, JPEG, WebP image or PDF.'); return; }
     setSourceDocName(file.name); setIsExtracting(true); setExtractionError('');
     setOcrText(''); setDocumentFile(file); setOcrProgress('Loading Tesseract...');

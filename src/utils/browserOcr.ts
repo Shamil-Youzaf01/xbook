@@ -4,11 +4,12 @@ import { openPdf } from './pdfDocument';
 
 export async function scanRc(file: File, progress: (message: string) => void, signal?: AbortSignal) {
   signal?.throwIfAborted();
+  let pageLabel = '';
   const worker = await createWorker('eng', 1, {
     workerPath: `${import.meta.env.BASE_URL}ocr/worker.min.js`,
     corePath: `${import.meta.env.BASE_URL}ocr/core`,
     langPath: `${import.meta.env.BASE_URL}ocr/lang`,
-    logger: message => progress(`${message.status} ${Math.round((message.progress || 0) * 100)}%`),
+    logger: message => progress(`${pageLabel}${message.status} ${Math.round((message.progress || 0) * 100)}%`),
   });
   const cancel = () => { void worker.terminate(); };
   signal?.addEventListener('abort', cancel, { once: true });
@@ -20,10 +21,11 @@ export async function scanRc(file: File, progress: (message: string) => void, si
       const task = await openPdf(file);
       try {
         const document = await task.promise;
-        if (document.numPages > 5) throw new Error('Choose an RC PDF with no more than 5 pages.');
+        if (document.numPages > 25) throw new Error('Choose an RC PDF with no more than 25 pages. Split larger documents into smaller files.');
         for (let index = 1; index <= document.numPages; index++) {
           signal?.throwIfAborted();
-          progress(`Reading PDF page ${index} of ${document.numPages}`);
+          pageLabel = `Page ${index} of ${document.numPages}: `;
+          progress(`${pageLabel}rendering`);
           const page = await document.getPage(index);
           const original = page.getViewport({ scale: 1 });
           const viewport = page.getViewport({ scale: Math.min(2, 2400 / Math.max(original.width, original.height)) });
