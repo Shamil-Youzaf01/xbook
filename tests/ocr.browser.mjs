@@ -40,7 +40,7 @@ try {
     const canvas = document.createElement('canvas'); canvas.width = 1800; canvas.height = 850;
     const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = 'black'; ctx.font = '38px Arial';
-    ['REGISTRATION CERTIFICATE', 'Maker Name: TEST MOTORS LTD', 'Model: ROADSTER 350', 'Chassis No: ME1TEST12345678901', 'Engine No: ENG1234567', 'Mfg Date: 08/2023', 'Colour: BLACK', 'Cubic Capacity: 349.32 CC', 'Fuel Type: PETROL'].forEach((line, index) => ctx.fillText(line, 60, 70 + index * 80));
+    ['REGISTRATION CERTIFICATE', 'Maker Name: TEST MOTORS LTD', 'Model: ROADSTER 350', 'Chassis No: ME1TEST12345678901', 'Engine No: ENG1234567', 'Mfg Date: 08/2023', 'Colour: BLACK', 'Cubic Capacity: 349.32 CC', 'Fuel Type: PETROL (E20)'].forEach((line, index) => ctx.fillText(line, 60, 70 + index * 80));
     return canvas.toDataURL('image/png');
   });
   const dialog = page.getByRole('dialog');
@@ -52,6 +52,16 @@ try {
   assert.ok(values.includes('ENG1234567'), JSON.stringify(values));
   assert.ok(values.includes('TEST MOTORS LTD'), JSON.stringify(values));
   assert.ok(!values.includes('1500') && !values.includes('180'), 'Missing price and weight must not be invented');
+  const engineType = dialog.getByRole('combobox', { name: 'Engine type', exact: true });
+  assert.deepEqual(await engineType.locator('option').evaluateAll(options => options.filter(option => option.value).map(option => option.textContent)), ['Petrol', 'Diesel']);
+  assert.equal(await engineType.inputValue(), 'PETROL ENGINE');
+  const engineNumber = dialog.getByRole('textbox', { name: 'Engine Number', exact: true });
+  await engineNumber.fill('Petrol (E20)');
+  assert.equal(await engineNumber.getAttribute('aria-invalid'), 'true');
+  assert.ok(await dialog.getByRole('button', { name: /Confirm & Insert/ }).isDisabled());
+  await engineNumber.fill('ENG1234567');
+  assert.equal(await engineNumber.getAttribute('aria-invalid'), 'false');
+  console.log('PASS engine validation: Petrol (E20) is rejected as an identifier, and engine type offers only Petrol or Diesel.');
   console.log('PASS image upload: real Tesseract recognized chassis, engine and manufacturer; missing financial fields remain blank.');
   const pdfPage = await context.newPage();
   await pdfPage.setContent([1, 2, 3].map(number => `<section style="break-after:page"><h1>RC DOCUMENT PAGE ${number}</h1><img style="width:700px" src="${dataUrl}"></section>`).join(''));

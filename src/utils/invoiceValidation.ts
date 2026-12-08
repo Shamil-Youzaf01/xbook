@@ -1,5 +1,6 @@
 import { ExportCase, ExportItem, isVehicleItem } from '../types/exportTypes';
 import { checkDuplicates } from './vinValidator';
+import { validateEngineNumber } from './engineValidation';
 
 const DATE_PATTERN = /^(0[1-9]|[12]\d|3[01])-(0[1-9]|1[0-2])-\d{4}$/;
 
@@ -24,7 +25,8 @@ export function validateLineItems(items: ExportItem[]) {
     if (item.grossWeight < item.netWeight) errors.push(`${label}: gross weight cannot be lower than net weight.`);
     if (isVehicleItem(item)) {
       if (!item.chassisNo.trim()) errors.push(`${label}: chassis number is required.`);
-      if (!item.engineNo.trim()) errors.push(`${label}: engine number is required.`);
+      const engineError = validateEngineNumber(item.engineNo);
+      if (engineError) errors.push(`${label}: ${engineError}`);
       if (!item.modelName.trim()) errors.push(`${label}: vehicle model is required.`);
     }
   });

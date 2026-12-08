@@ -13,6 +13,7 @@ import {
 import { ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
 import { RcDocumentPreview } from './RcDocumentPreview';
 import { splitEngineDetails } from '../utils/engineDetails';
+import { normalizeEngineType, validateEngineNumber } from '../utils/engineValidation';
 import { validateChassisNumber, checkDuplicates } from '../utils/vinValidator';
 
 interface DocumentExtractorModalProps {
@@ -49,6 +50,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
   useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [onClose]);
 
   const vinCheck = validateChassisNumber(chassisNo);
+  const engineNumberError = validateEngineNumber(engineNo);
   const isDuplicate = currentCase.items
     .filter(isVehicleItem)
     .some((v) => v.chassisNo.trim().toUpperCase() === chassisNo.trim().toUpperCase());
@@ -78,8 +80,9 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
       setColour(d.colour);
       setNetWeight(d.netWeight);
       setGrossWeight(d.grossWeight);
-      const engine = splitEngineDetails(d.cc, d.fuelType ? `${d.fuelType} ENGINE` : '');
+      const engine = splitEngineDetails(d.cc, d.engineType);
       setCc(engine.cc); setEngineType(engine.engineType);
+      if (d.engineNumberWarning) setExtractionError(d.engineNumberWarning);
       setExtractedNote('Scanned on your device with Tesseract. Check every field against the original. Missing fields must be entered manually.');
       if (!result.text.trim()) setExtractionError('No readable text found. Try a sharper, well-lit scan or enter the details manually.');
     } catch (error) {
@@ -89,6 +92,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
   };
 
   const handleConfirmVerification = () => {
+    if (engineNumberError) { setExtractionError(engineNumberError); return; }
     const rateNum = parseFloat(unitRate) || 0;
     const freightNum = parseFloat(freight) || 0;
     const netNum = parseFloat(netWeight) || 0;
@@ -103,7 +107,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
       chassisNo: chassisNo.trim().toUpperCase(),
       engineNo: engineNo.trim().toUpperCase(),
       colour: colour.trim().toUpperCase(),
-      ...splitEngineDetails(cc, engineType),
+      ...splitEngineDetails(cc, normalizeEngineType(engineType)),
       hsnCode: hsnCode.trim(),
       units: 1,
       unitRate: rateNum,
@@ -279,9 +283,12 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
                     <input
                       type="text"
                       value={engineNo}
+                      aria-label="Engine Number"
+                      aria-invalid={Boolean(engineNo && engineNumberError)}
                       onChange={(e) => setEngineNo(e.target.value)}
                       className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 font-mono font-bold uppercase tracking-wider"
                     />
+                    {engineNo && engineNumberError && <p role="alert" className="text-red-700 mt-1">{engineNumberError}</p>}
                   </div>
 
                   <div>
@@ -323,7 +330,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
 
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">Engine type</label>
-                    <input type="text" value={engineType} onChange={e => setEngineType(e.target.value)} className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600" />
+                    <select aria-label="Engine type" value={normalizeEngineType(engineType)} onChange={e => setEngineType(e.target.value)} className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg"><option value="">Select fuel</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select>
                   </div>
 
                   <div>
@@ -402,7 +409,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmVerification}
-                    disabled={isExtracting || !documentFile || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || !engineNo.trim() || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
+                    disabled={isExtracting || !documentFile || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || Boolean(engineNumberError) || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
                     className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs"
                   >
                     <CheckCircle2 className="w-4 h-4" />
