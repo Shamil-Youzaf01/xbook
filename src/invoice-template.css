@@ -3,6 +3,8 @@
 .reference-invoice *, .reference-invoice svg { font-family: 'Times New Roman', Times, serif !important; }
 .invoice-sheet { box-sizing: border-box; width: 210mm; height: 297mm; padding: 8mm; margin: 0 auto 24px; display: flex; flex-direction: column; background: #fff; border: 1px solid #e4e4e7; box-shadow: 0 2px 5px #00000008; font-size: var(--reference-font-size); line-height: 1.12; overflow-wrap: anywhere; }
 .invoice-page-main { flex: 1; min-height: 0; }
+.invoice-sheet { position: relative; }
+.draft-watermark { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; font-family: Arial, sans-serif !important; font-size: 32pt; font-weight: bold; color: #64748b20; transform: rotate(-30deg); z-index: 2; }
 .invoice-letterhead { position: relative; isolation: isolate; height: 40mm; display: flex; align-items: center; gap: 4mm; padding: 6mm 12mm; background: linear-gradient(115deg, #cceafa, #bde2f5 75%, #9ac9e6); overflow: hidden; }
 .invoice-brand-symbol { width: 21mm; height: 21mm; flex-shrink: 0; position: relative; z-index: 2; }
 .invoice-letterhead-text { flex: 1; position: relative; z-index: 2; text-align: center; }

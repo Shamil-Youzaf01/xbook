@@ -1,3 +1,4 @@
+import { invoiceReadiness } from './invoiceReadiness';
 import { ExportCase } from '../types/exportTypes';
 import { validateStageTransition } from './invoiceValidation';
 
@@ -6,6 +7,8 @@ export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase
   if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
   const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
   if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim() || !changes.shippingDetails.blDate?.trim() || !changes.shippingDetails.shipmentDate?.trim())) throw new Error('Enter the vessel, container, BL number, BL date, and shipment date.');
+  const readiness = invoiceReadiness(source);
+  if (readiness.length) throw new Error(readiness.join(' '));
   const errors = validateStageTransition(source, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate, blDate: stage === 'FINAL' ? changes.shippingDetails.blDate : undefined, shipmentDate: stage === 'FINAL' ? changes.shippingDetails.shipmentDate : undefined });
   if (errors.length) throw new Error(errors.join(' '));
   return {

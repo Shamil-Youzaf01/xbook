@@ -1,4 +1,18 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+
+export const syncStates = new Map<string, { phase: string; time?: string }>();
+const syncListeners = new Set<() => void>();
+const retrySaves = new Map<string, () => void>();
+export const subscribeSync = (listener: () => void) => { syncListeners.add(listener); return () => { syncListeners.delete(listener); }; };
+export const syncSnapshot = () => JSON.stringify([...syncStates.values()]);
+export const retryCloudSaves = () => retrySaves.forEach(retry => retry());
+function reportSync(key: string, phase: string) { syncStates.set(key, { phase, time: phase === 'saved' ? new Date().toISOString() : undefined }); syncListeners.forEach(listener => listener()); }
+const dirtyEditors = new Set<string>();
+export function reportEditorDirty(key: string, dirty: boolean) {
+  if (dirty) { dirtyEditors.add(key); reportSync(`editor:${key}`, 'editing'); }
+  else { dirtyEditors.delete(key); syncStates.delete(`editor:${key}`); syncListeners.forEach(listener => listener()); }
+}
+export function confirmNavigation() { return !dirtyEditors.size || window.confirm('Invoice details have not been saved. Leave without saving those edits?'); }
 
 export function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -11,16 +25,52 @@ export function readSaved<T>(key: string, fallback: T): T {
 }
 
 export function useSavedState<T>(key: string, initial: T, normalize?: (value: T) => T) {
-  const [value, setValue] = useState<T>(() => { const saved = readSaved(key, initial); return normalize ? normalize(saved) : saved; });
+  const [value, setInternal] = useState<T>(() => { const saved = readSaved(key, initial); return normalize ? normalize(saved) : saved; });
   const [error, setError] = useState('');
   const [hydrated, setHydrated] = useState(false);
   const revision = useRef(0);
+  const ready = useRef(false), active = useRef(true), inFlight = useRef(false), conflict = useRef(false);
+  const version = useRef(0), savedVersion = useRef(0), latest = useRef(value);
+  latest.current = value;
+  const flushRef = useRef<() => void>(() => {});
+  const setValue: Dispatch<SetStateAction<T>> = useCallback(update => {
+    if (!ready.current) { setError('Data has not loaded. Retry the connection before making changes.'); return; }
+    const next = typeof update === 'function' ? (update as (value: T) => T)(latest.current) : update;
+    if (Object.is(next, latest.current)) return;
+    latest.current = next;
+    version.current++;
+    reportSync(key, conflict.current ? 'conflict' : 'pending');
+    setInternal(next);
+  }, [key]);
+
+  const flush = useCallback(async () => {
+    if (!ready.current || inFlight.current || conflict.current || version.current === savedVersion.current) return;
+    inFlight.current = true;
+    const sendingVersion = version.current, sendingValue = latest.current;
+    reportSync(key, 'saving');
+    let succeeded = false;
+    try {
+      const response = await fetch(`/api/state/${encodeURIComponent(key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: sendingValue, revision: revision.current }) });
+      if (response.status === 409) { conflict.current = true; throw new Error('Another device changed this data. Download a backup of your pending work before reloading.'); }
+      if (!response.ok) throw new Error('Changes have not reached the cloud. Keep this tab open and retry.');
+      revision.current = Number((await response.json()).revision);
+      savedVersion.current = sendingVersion; succeeded = true;
+      if (active.current) { setError(''); reportSync(key, version.current === sendingVersion ? 'saved' : 'pending'); }
+    } catch (reason) {
+      if (active.current) { setError(reason instanceof Error ? reason.message : 'Connection lost. Keep this tab open and retry.'); reportSync(key, conflict.current ? 'conflict' : 'error'); }
+    } finally {
+      inFlight.current = false;
+      if (succeeded && active.current && version.current > savedVersion.current) queueMicrotask(() => flushRef.current());
+    }
+  }, [key]);
+  flushRef.current = () => { void flush(); };
   useEffect(() => {
-    let active = true;
-    void (async () => {
+    active.current = true;
+    async function load() {
       try {
         const response = await fetch(`/api/state/${encodeURIComponent(key)}`);
-        if (response.ok) { const body = await response.json(); revision.current = Number(body.revision) || 0; const saved = body.value as T; if (active) setValue(normalize ? normalize(saved) : saved); }
+        if (!active.current) return;
+        if (response.ok) { const body = await response.json(); revision.current = Number(body.revision) || 0; const saved = body.value as T; if (active.current) setInternal(normalize ? normalize(saved) : saved); }
         else if (response.status === 404) {
           const migration = await fetch(`/api/state/${encodeURIComponent(key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, revision: 0 }) });
           if (!migration.ok) throw new Error('Database migration failed.');
@@ -28,14 +78,19 @@ export function useSavedState<T>(key: string, initial: T, normalize?: (value: T)
         }
         else throw new Error('Database read failed.');
         localStorage.removeItem(key);
-        if (active) { setHydrated(true); setError(''); }
-      } catch { if (active) { setHydrated(true); setError('Could not load this data from the database. Check that the application server is running.'); } }
-    })();
-    return () => { active = false; };
+        if (active.current) { ready.current = true; setHydrated(true); setError(''); reportSync(key, 'saved'); }
+      } catch { if (active.current) { setHydrated(true); setError('Could not load your cloud data. Retry the connection; editing is disabled until it loads.'); reportSync(key, 'error'); } }
+    }
+    void load();
+    const retry = () => { if (!ready.current) void load(); else flushRef.current(); };
+    retrySaves.set(key, retry);
+    const warn = (event: BeforeUnloadEvent) => { if (version.current !== savedVersion.current) { event.preventDefault(); event.returnValue = ''; } };
+    window.addEventListener('online', retry); window.addEventListener('beforeunload', warn);
+    return () => { active.current = false; retrySaves.delete(key); syncStates.delete(key); window.removeEventListener('online', retry); window.removeEventListener('beforeunload', warn); };
   }, [key]);
   useEffect(() => {
     if (!hydrated) return;
-    const timeout = window.setTimeout(() => { void fetch(`/api/state/${encodeURIComponent(key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value, revision: revision.current }) }).then(async response => { if (response.status === 409) throw new Error('This data changed in another tab. Reload before making more changes.'); if (!response.ok) throw new Error('Changes could not be saved to the database.'); revision.current = Number((await response.json()).revision) || revision.current; setError(''); }).catch((reason: Error) => setError(`${reason.message} Download a backup from General before closing the app.`)); }, 200);
+    const timeout = window.setTimeout(() => flushRef.current(), 350);
     return () => window.clearTimeout(timeout);
   }, [key, value]);
   return [value, setValue, error, !hydrated] as const;

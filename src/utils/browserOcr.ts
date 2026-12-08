@@ -15,6 +15,7 @@ export async function scanRc(file: File, progress: (message: string) => void, si
   signal?.addEventListener('abort', cancel, { once: true });
   let text = '';
   let preview = '';
+  const pages: { number: number; text: string }[] = [];
   try {
     signal?.throwIfAborted();
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
@@ -34,7 +35,9 @@ export async function scanRc(file: File, progress: (message: string) => void, si
           await page.render({ canvas, viewport }).promise;
           const picture = canvas.toDataURL('image/png');
           if (!preview) preview = picture;
-          text += (await worker.recognize(picture)).data.text + '\n';
+          const pageText = (await worker.recognize(picture)).data.text;
+          pages.push({ number: index, text: pageText });
+          text += pageText + '\n';
           canvas.width = 0; canvas.height = 0; page.cleanup();
         }
       } finally { await task.destroy(); }
@@ -49,8 +52,9 @@ export async function scanRc(file: File, progress: (message: string) => void, si
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
         preview = canvas.toDataURL('image/png');
         text = (await worker.recognize(preview)).data.text;
+        pages.push({ number: 1, text });
       } finally { bitmap.close(); }
     }
-    return { text, preview, fields: parseRcText(text) };
+    return { text, preview, pages, fields: parseRcText(text) };
   } finally { signal?.removeEventListener('abort', cancel); await worker.terminate(); }
 }

@@ -13,6 +13,23 @@ RC scanning runs locally in the browser with Tesseract. Worker, WASM, and Englis
 
 `npm run dev` and `npm run build` prepare the local OCR assets automatically. The initial scan downloads these assets from your Xbook host. Browser processing needs sufficient device memory and a clear, upright scan. `npm run test:ocr` checks real image/PDF scanning and that no document upload or third-party OCR request occurs.
 
+## Everyday workflow and mobile app
+
+Xbook can be installed directly from its HTTPS address, without Google Play or the App Store. Click **Install app** for device-specific instructions. On Android Chrome, use the browser menu > Install app / Add to Home screen. On iPhone Safari, use Share > Add to Home Screen, enabling Open as Web App when offered. Both use the same cloud account and database. This is an installable web app, not a separate APK.
+
+An internet connection is needed to open and save cloud records. The service worker provides a reconnect screen; it never caches API responses, RC documents or invoice records. Pending edits stay in memory in the open tab, with Retry and online reconnection support. Do not close a tab that reports unsaved changes. This is not offline invoice storage.
+
+1. Create an invoice and choose a saved consignee, or add a new consignee without leaving the form.
+2. Add saved products or upload an RC/PDF. The scanner suggests vehicle groups by chassis number; review these suggestions and split pages or combine adjacent groups when necessary.
+3. Verify the RC identity fields against the source preview. Select a saved product to fill HSN, rate and freight; RC identifiers and recognized weights are preserved. Financial values are never guessed from an RC.
+4. **Save draft(s)** at any time, even if identifiers, HSN, prices or weights are missing. Missing values have explicit draft metadata instead of being treated as confirmed zero values. You can finish the line items later.
+5. Resolve the readiness checklist before downloading a document pack or creating the next stage. Incomplete previews carry a draft watermark. New scanned and catalogue vehicles require identity confirmation in review/edit before they are ready.
+6. Select invoice lines to apply a common unit rate or line freight. Repeating a shipment clears its unique vehicle identifiers. A corrected draft starts a separate workflow, keeping previous document sets intact.
+
+The mobile scanner has Review and Source tabs, PDF paging/zoom, and fixed save actions. The invoice register shows attention/complete filters and the next missing detail. Cloud status distinguishes pending saves, successful synchronization, failures and unsaved invoice-detail forms.
+
+`npm run test:workspace` checks failed-save recovery, serialized edits, draft readiness, repeat shipments, inline customer creation, mobile layout and the offline cache. Build before running browser checks. `npm run test:ocr` exercises real local OCR for images/PDFs and multi-vehicle review.
+
 ## Workflow
 
 - **Invoices:** Create an invoice using a saved consignee. Add saved items, enter shipment-specific chassis and engine numbers, edit invoice details, then preview and print.

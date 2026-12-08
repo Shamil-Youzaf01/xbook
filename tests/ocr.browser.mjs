@@ -33,6 +33,7 @@ try {
   assert.equal((await context.request.post(base + '/api/auth/login', { data: { username: 'ocr-test', password: 'ocr-test-password' } })).status(), 200);
   const invoice = { ...INITIAL_DEFAULT_CASE, id: 'ocr-test', workflowId: 'ocr-test', stage: 'PROFORMA', items: [], auditLog: [] };
   assert.equal((await context.request.put(base + '/api/state/autoexport_multi_cases_registry_v2', { data: { value: [invoice] } })).status(), 200);
+  await context.request.put(base + '/api/state/autoexport_master_item_catalog_v1', { data: { value: [{ id: 'ocr-product', itemType: 'motorcycle', name: 'ROADSTER 350', make: 'TEST MOTORS LTD', hsnCode: '87113010', defaultNetWeight: 180, defaultGrossWeight: 220, defaultRate: 1250, defaultFreight: 40 }] } });
   await page.goto(base);
   await page.getByRole('button', { name: 'Open ' + invoice.proformaNo, exact: true }).click();
   await page.getByRole('button', { name: 'Extract document', exact: true }).click();
@@ -57,10 +58,10 @@ try {
   assert.equal(await engineType.inputValue(), 'PETROL ENGINE');
   const engineNumber = dialog.getByRole('textbox', { name: 'Engine Number', exact: true });
   await engineNumber.fill('Petrol (E20)');
-  assert.equal(await engineNumber.getAttribute('aria-invalid'), 'true');
-  assert.ok(await dialog.getByRole('button', { name: /Confirm & Insert/ }).isDisabled());
+  assert.ok(await dialog.getByRole('alert').filter({ hasText: 'Engine number must contain' }).count());
+  assert.ok(await dialog.getByRole('button', { name: /Verify & add/ }).isDisabled());
   await engineNumber.fill('ENG1234567');
-  assert.equal(await engineNumber.getAttribute('aria-invalid'), 'false');
+  assert.equal(await dialog.getByRole('alert').filter({ hasText: 'Engine number must contain' }).count(), 0);
   console.log('PASS engine validation: Petrol (E20) is rejected as an identifier, and engine type offers only Petrol or Diesel.');
   console.log('PASS image upload: real Tesseract recognized chassis, engine and manufacturer; missing financial fields remain blank.');
   const pdfPage = await context.newPage();
@@ -90,6 +91,7 @@ try {
   assert.ok(pdfValues.includes('ENG1234567'), JSON.stringify(pdfValues));
   console.log('PASS PDF upload: three-page PDF rendered locally and Tesseract populated chassis and engine.');
   await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.getByRole('button', { name: 'View source', exact: true }).click();
   await viewer.getByRole('button', { name: 'Next PDF page' }).click();
   await viewer.getByRole('img', { name: 'PDF page 3 of 3', exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
@@ -120,6 +122,48 @@ try {
   assert.equal(await viewer.getByText('Page 26 of 26', { exact: true }).count(), 0);
   await dialog.getByText('Recognized text', { exact: true }).waitFor({ timeout: 120000 });
   console.log('PASS mobile preview and replacement upload: no horizontal page overflow; old PDF pages reset.');
+  await dialog.getByRole('button', { name: 'Save draft', exact: true }).click();
+  await page.getByRole('button', { name: 'Extract document', exact: true }).waitFor();
+  await page.waitForTimeout(650);
+  const saved = await (await context.request.get(base + '/api/state/autoexport_multi_cases_registry_v2')).json();
+  const vehicle = saved.value[0].items[0];
+  assert.equal(vehicle.isVerified, false);
+  assert.ok(vehicle.missingFields.includes('unitRate') && vehicle.missingFields.includes('hsnCode'));
+  assert.equal(vehicle.engineNo, 'ENG1234567');
+  console.log('PASS draft flow: scanned vehicle saves without HSN, price or freight, preserving missing-field and review status.');
+  await page.getByRole('button', { name: 'Extract document', exact: true }).click();
+  const batchImages = await page.evaluate(() => [1, 2].map(number => {
+    const canvas = document.createElement('canvas'); canvas.width = 1800; canvas.height = 700;
+    const ctx = canvas.getContext('2d'); ctx.fillStyle = 'white'; ctx.fillRect(0,0,1800,700); ctx.fillStyle = 'black'; ctx.font = '38px Arial';
+    ['REGISTRATION CERTIFICATE', 'Maker Name: TEST MOTORS LTD', 'Model: ROADSTER 350', `Chassis No: ME1BATCH000000000${number}`, `Engine No: BATCHENG12345${number}`, 'Fuel Type: PETROL'].forEach((line,index)=>ctx.fillText(line,60,70+index*80));
+    return canvas.toDataURL('image/png');
+  }));
+  const batchPage = await context.newPage();
+  await batchPage.setContent(`<section style="break-after:page"><img width="700" src="${batchImages[0]}"></section><section style="break-after:page"><h1>Additional registration details</h1></section><section><img width="700" src="${batchImages[1]}"></section>`);
+  const batchPdf = await batchPage.pdf({ format: 'A4' }); await batchPage.close();
+  const batchDialog = page.getByRole('dialog');
+  await batchDialog.getByLabel('Upload RC or PDF', { exact: true }).setInputFiles({ name: 'two-vehicles.pdf', mimeType: 'application/pdf', buffer: batchPdf });
+  await batchDialog.getByRole('button', { name: /Vehicle 2/ }).waitFor({ timeout: 120000 });
+  assert.equal(await batchDialog.locator('.scan-vehicle-tabs button').count(), 2);
+  await batchDialog.getByRole('button', { name: 'Split into pages', exact: true }).click();
+  assert.equal(await batchDialog.locator('.scan-vehicle-tabs button').count(), 3);
+  await batchDialog.getByRole('button', { name: 'Combine with next', exact: true }).click();
+  assert.equal(await batchDialog.locator('.scan-vehicle-tabs button').count(), 2);
+  for (let index = 0; index < 2; index++) {
+    await batchDialog.locator('.scan-vehicle-tabs button').nth(index).click();
+    await batchDialog.getByLabel('Saved product', { exact: true }).selectOption('ocr-product');
+    await batchDialog.getByLabel('I checked the chassis and engine numbers against the RC.', { exact: true }).check();
+  }
+  await batchDialog.getByRole('button', { name: 'Verify & add 2 vehicles', exact: true }).click();
+  await page.getByRole('button', { name: 'Extract document', exact: true }).waitFor();
+  await page.waitForTimeout(650);
+  const batchState = await (await context.request.get(base + '/api/state/autoexport_multi_cases_registry_v2')).json();
+  assert.equal(batchState.value[0].items.length, 3);
+  const batchVehicles = batchState.value[0].items.slice(1);
+  assert.deepEqual(batchVehicles.map(vehicle => vehicle.sourcePages), [[1,2],[3]]);
+  assert.ok(batchVehicles.every(vehicle => vehicle.isVerified && vehicle.hsnCode === '87113010' && vehicle.unitRate === 1250 && !vehicle.missingFields.length));
+  console.log('PASS batch flow: two vehicles grouped from three pages, split/combine reviewed, product defaults confirmed, both imported together.');
+
   assert.deepEqual(documentUploads, []);
   // Font stylesheet requests are unrelated to OCR; OCR assets must all be self-hosted.
   assert.ok(externalRequests.every(url => /fonts\.(googleapis|gstatic)\.com/.test(url)), externalRequests.join('\n'));

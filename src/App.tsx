@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   LoaderCircle,
@@ -42,9 +42,10 @@ import {
   nextInvoiceNumbers,
   normalizeSettings,
 } from "./data/appDefaults";
-import { useSavedState, readSaved, localDate } from "./utils/storage";
+import { useSavedState, readSaved, localDate, confirmNavigation } from "./utils/storage";
 import { exportCaseToCSV } from "./utils/csvExporter";
 import { splitEngineDetails } from "./utils/engineDetails";
+import { invoiceReadiness } from "./utils/invoiceReadiness";
 import { validateStoredValue } from "./utils/stateValidation";
 
 const CASES_KEY = "autoexport_multi_cases_registry_v2";
@@ -85,6 +86,7 @@ export default function App() {
     );
   const [view, setView] = useState<AppView>("invoices");
   const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
+  useEffect(() => { const media = window.matchMedia('(max-width: 767px)'); const change = () => setCollapsed(media.matches); media.addEventListener('change', change); return () => media.removeEventListener('change', change); }, []);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const [invoiceTab, setInvoiceTab] = useState<
     "items" | "details" | "documents"
@@ -97,9 +99,6 @@ export default function App() {
     null,
   );
   const [creatingStage, setCreatingStage] = useState(false);
-  const [unlockedWorkflows, setUnlockedWorkflows] = useState<Set<string>>(
-    () => new Set(),
-  );
   const currentCase = cases.find((c) => c.id === invoiceId);
   const stageDocuments = currentCase
     ? cases.filter(
@@ -113,8 +112,7 @@ export default function App() {
     ? currentCase.workflowId || currentCase.id
     : "";
   const itemsLocked =
-    stageDocuments.some((c) => c.stage === "CUSTOMS" || c.stage === "FINAL") &&
-    !unlockedWorkflows.has(currentWorkflowId);
+    stageDocuments.some((c) => c.stage === "CUSTOMS" || c.stage === "FINAL");
   const storageError =
     casesError ||
     catalogError ||
@@ -123,6 +121,7 @@ export default function App() {
     settingsError;
 
   function navigate(next: AppView) {
+    if (!confirmNavigation()) return;
     setView(next);
     setExtracting(false);
     setPickingItem(false);
@@ -158,44 +157,20 @@ export default function App() {
   }
   function updateItems(items: ExportItem[]) {
     if (!currentCase || itemsLocked) return;
-    if (stageDocuments.some((c) => c.stage !== "PROFORMA")) {
-      setCases((previous) =>
-        previous.map((document) =>
-          (document.workflowId || document.id) === currentWorkflowId
-            ? {
-                ...document,
-                items: structuredClone(items),
-                lastModified: new Date().toISOString(),
-                auditLog: [
-                  ...document.auditLog,
-                  {
-                    id: crypto.randomUUID(),
-                    timestamp: new Date().toISOString(),
-                    action: "Unlocked workflow items updated",
-                    user: "App",
-                    details: currentCase.proformaNo,
-                  },
-                ],
-              }
-            : document,
-        ),
-      );
-    } else updateInvoice({ ...currentCase, items }, "Invoice items updated");
+    updateInvoice({ ...currentCase, items }, "Invoice items updated");
   }
   function unlockItems() {
     if (!currentCase) return;
-    const verification = prompt(
-      "Type unlock to edit items in this approved workflow. Changes will be copied to all linked stages.",
-    );
-    if (verification?.trim().toLowerCase() !== "unlock") return;
-    setUnlockedWorkflows((previous) =>
-      new Set(previous).add(currentWorkflowId),
-    );
-    toast.info(
-      "Workflow items unlocked for this session. Changes will update every linked stage.",
-    );
+    const id = crypto.randomUUID();
+    const correction: ExportCase = { ...structuredClone(currentCase), ...nextInvoiceNumbers(cases, settings.invoicePrefix), id, workflowId: id, sourceInvoiceId: currentCase.id,
+      caseTitle: `Correction of ${currentCase.proformaNo}`, stage: 'PROFORMA', proformaDate: localDate(), commercialInvoiceDate: localDate(),
+      lcDetails: { lcNo: '', lcDate: '' }, shippingDetails: { vesselName: '', containerNo: '', blNo: '' },
+      items: currentCase.items.map(item => ({ ...item, id: crypto.randomUUID() })), auditLog: [], lastModified: new Date().toISOString() };
+    setCases(previous => [correction, ...previous]); openInvoice(id);
+    toast.info('Corrected draft created. Earlier document sets are unchanged.');
   }
   function openInvoice(id: string) {
+    if (!confirmNavigation()) return;
     setInvoiceId(id);
     setInvoiceTab("items");
   }
@@ -217,7 +192,7 @@ export default function App() {
             ...base,
             itemType: "spare",
             description: item.name,
-            boxCount: item.defaultBoxCount || 1,
+            boxCount: 1,
           }
         : {
             ...base,
@@ -331,6 +306,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      {!collapsed && <button type="button" className="mobile-nav-backdrop no-print" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
       <Sidebar
         activeView={view}
         onNavigate={navigate}
@@ -391,6 +367,7 @@ export default function App() {
                       containerNo: "",
                       blNo: "",
                     },
+                    items: original.items.map(item => ({ ...item, id: crypto.randomUUID(), ...(item.itemType !== 'spare' ? { chassisNo: '', engineNo: '', tempRegNo: '', isVerified: false, sourceName: undefined, sourcePages: undefined } : {}) })),
                     auditLog: [],
                     lastModified: new Date().toISOString(),
                   };
@@ -467,6 +444,7 @@ export default function App() {
                     </button>
                   )}
                 </div>
+                <div className="readiness-panel no-print"><div><p className="eyebrow">NEXT STEP</p><strong>{invoiceReadiness(currentCase).length ? `${invoiceReadiness(currentCase).length} checks before documents are ready` : 'Ready to prepare your documents'}</strong><p className="muted">Save drafts at any time. Complete the checks before generating documents.</p></div><details><summary>Review checklist</summary>{invoiceReadiness(currentCase).length ? <ul>{invoiceReadiness(currentCase).map(issue => <li key={issue}>{issue}</li>)}</ul> : <p>All required details are complete.</p>}</details></div>
                 <div className="invoice-tabs no-print">
                   {(
                     [
@@ -478,7 +456,7 @@ export default function App() {
                     <button
                       key={tab.id}
                       className={invoiceTab === tab.id ? "active" : ""}
-                      onClick={() => setInvoiceTab(tab.id)}
+                      onClick={() => { if (confirmNavigation()) setInvoiceTab(tab.id); }}
                     >
                       {tab.label}
                     </button>
@@ -513,6 +491,9 @@ export default function App() {
                     <ItemsManager
                       key={currentCase.id}
                       currentCase={currentCase}
+                      catalog={catalog.map(item => ({ ...item, colours: [...new Set([...(item.colours || []), ...cases.flatMap(invoice => invoice.items).filter(line => line.itemType !== 'spare' && line.modelName === item.name).map(line => line.itemType !== 'spare' ? line.colour : '')].filter(Boolean))] }))}
+                      onAddLine={() => setPickingItem(true)}
+                      onSaveColour={(model, colour) => setCatalog(prev => prev.map(item => item.name === model ? { ...item, colours: [...new Set([...(item.colours || []), item.defaultColour || '', colour].filter(Boolean))] } : item))}
                       onUpdateItems={updateItems}
                       onNavigateToCatalog={() => navigate("items")}
                       locked={itemsLocked}
@@ -565,6 +546,7 @@ export default function App() {
       </div>
       {creating && (
         <CreateCaseModal
+          onAddConsignee={(party) => setConsignees(previous => [...previous, party])}
           consignees={consignees}
           invoiceNo={
             nextInvoiceNumbers(cases, settings.invoicePrefix)
@@ -604,9 +586,8 @@ export default function App() {
           isOpen
           onClose={() => setExtracting(false)}
           currentCase={currentCase}
-          onAddExtractedVehicle={(vehicle) =>
-            updateItems([...currentCase.items, vehicle])
-          }
+          catalog={catalog}
+          onAddExtractedVehicles={(vehicles) => updateItems([...currentCase.items, ...vehicles])}
         />
       )}
       {pickingItem && currentCase && !itemsLocked && (
@@ -629,6 +610,7 @@ export default function App() {
             </div>
             <input
               className="standalone-input"
+              autoFocus
               aria-label="Search saved items"
               placeholder="Search item name, make, or HSN…"
               value={itemSearch}
@@ -643,17 +625,7 @@ export default function App() {
                 )
                 .map((item) => (
                   <button key={item.id} onClick={() => addCatalogItem(item)}>
-                    <div>
-                      <strong>{item.name}</strong>
-                      <p>
-                        {item.make} · HSN {item.hsnCode}
-                      </p>
-                    </div>
-                    <span>
-                      {currentCase.currencySymbol}
-                      {item.defaultRate.toFixed(2)}
-                      <PackagePlus size={18} />
-                    </span>
+                    <strong>{item.name}</strong>
                   </button>
                 ))}
             </div>

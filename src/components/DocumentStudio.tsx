@@ -1,3 +1,4 @@
+import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Printer, Download, FileDown, FileText, LoaderCircle } from 'lucide-react';
 import { AppSettings, CompanyInfo, ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
@@ -27,7 +28,8 @@ export function DocumentStudio({ currentCase: invoice, settings, company, onExpo
   const active = artifacts.find(doc => doc.id === selected) || artifacts[0];
   const markReady = useCallback((id: string, value: boolean) => setReady(prev => prev[id] === value ? prev : { ...prev, [id]: value }), []);
   const invoiceReady = useCallback((value: boolean) => markReady('invoice', value), [markReady]);
-  const allReady = artifacts.every(doc => ready[doc.id]);
+  const issues = invoiceReadiness(invoice);
+  const allReady = artifacts.every(doc => ready[doc.id]) && !issues.length;
   const undertakings = artifacts.filter(doc => doc.kind === 'lou');
   const nocs = artifacts.filter(doc => doc.kind === 'noc');
 
@@ -50,12 +52,13 @@ export function DocumentStudio({ currentCase: invoice, settings, company, onExpo
   return <div className="document-studio">
     <div className="stage-document-summary no-print"><h2>{invoice.stage === 'PROFORMA' ? 'Proforma document set' : invoice.stage === 'CUSTOMS' ? 'Customs approval document' : 'Final shipping document set'}</h2><p className="muted">{invoice.stage === 'PROFORMA' ? `Proforma invoice + ${undertakings.length} individual vehicle undertaking${undertakings.length === 1 ? '' : 's'}. Undertakings use the proforma date and are generated as vehicles are added.` : invoice.stage === 'CUSTOMS' ? 'Commercial Invoice & Packaging List with LC number and date. Shipping fields remain blank pending customs clearance.' : 'Complete Commercial Invoice & Packaging List, NOC, and Beneficiary Certificate using the final LC and shipping details.'}</p></div>
     <div className="document-toolbar no-print"><div className="filter-tabs"><button className={active.kind === 'invoice' ? 'active' : ''} onClick={() => setSelected('invoice')}>{artifacts[0].label}</button>{undertakings.length > 0 && <button className={active.kind === 'lou' ? 'active' : ''} onClick={() => setSelected(undertakings[0].id)}>Letters of undertaking ({undertakings.length})</button>}{nocs.length > 0 && <button className={active.kind === 'noc' ? 'active' : ''} onClick={() => setSelected(nocs[0].id)}>NOC certificates ({nocs.length})</button>}{artifacts.filter(doc => doc.kind === 'beneficiary').map(doc => <button key={doc.id} className={active.id === doc.id ? 'active' : ''} onClick={() => setSelected(doc.id)}>{doc.label}</button>)}</div></div>
+    {issues.length > 0 && <div className="readiness-panel no-print"><strong>Draft preview — finish these checks before downloading</strong><ul>{issues.map(issue => <li key={issue}>{issue}</li>)}</ul></div>}
     <div className="document-download-actions no-print" aria-label="Document downloads">
-      <button className="secondary-button" onClick={print} disabled={busy || !ready[active.id]}><Printer size={16} />Print / Save PDF</button>
-      <button className="secondary-button" onClick={() => void download([active], 'pdf')} disabled={busy || !ready[active.id]}><Download size={16} />Download this PDF</button>
-      <button className="secondary-button" onClick={() => void download([active], 'pptx')} disabled={busy || !ready[active.id]}><Download size={16} />Download this PPTX</button>
+      <button className="secondary-button" onClick={print} disabled={busy || !ready[active.id] || Boolean(issues.length)}><Printer size={16} />Print / Save PDF</button>
+      <button className="secondary-button" onClick={() => void download([active], 'pdf')} disabled={busy || !ready[active.id] || Boolean(issues.length)}><Download size={16} />Download this PDF</button>
+      <button className="secondary-button" onClick={() => void download([active], 'pptx')} disabled={busy || !ready[active.id] || Boolean(issues.length)}><Download size={16} />Download this PPTX</button>
       <button className="secondary-button" onClick={onExportCSV} disabled={busy}><FileDown size={16} />Export CSV</button>
-      <button className="primary-button" onClick={() => void download(artifacts, 'pdf')} disabled={busy || !allReady}><Download size={16} />Download all PDFs ({artifacts.length})</button>
+      <button className="primary-button document-pack-button" onClick={() => void download(artifacts, 'pdf')} disabled={busy || !allReady}><Download size={16} />Download document pack ({artifacts.length})</button>
       <button className="primary-button" onClick={() => void download(artifacts, 'pptx')} disabled={busy || !allReady}><Download size={16} />Download all PPTX ({artifacts.length})</button>
     </div>
     <p className="muted download-format-note no-print">Multiple documents download in a ZIP. PowerPoint text and borders are editable. Uploaded letterheads, logos, and seals remain images. Totals are calculated in Xbook.</p>

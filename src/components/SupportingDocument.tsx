@@ -1,3 +1,4 @@
+import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { CSSProperties, ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppSettings, CompanyInfo, ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
 import { Letterhead, PageFooter } from './InvoiceTemplate';
@@ -7,7 +8,6 @@ import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
 
 export type SupportingKind = 'lou' | 'noc' | 'beneficiary';
 type Props = { id: string; kind: SupportingKind; invoice: ExportCase; vehicle?: VehicleItem; settings: AppSettings; company: CompanyInfo; onReady: (id: string, ready: boolean) => void };
-const LUT_SIGNER = 'Lathika T K';
 const LUT_DECLARATION = 'That I have taken necessary actions to de-register the vehicle and necessary documents have already been submitted to the authorities in the country of export. As the process takes more than 1-2months and issuance of de-registration Certificates, I/we take the full responsibility at the clearance of the destination country for not meeting the legal requirement ( de registration as per the requirement in the gazette- No. 1804/17 - WEDNESDAY, APRIL 03, 2013) at the importing country and request Bureau Veritas to proceed with temporary Registration document for issuing the pre-shipment inspection certificate accordingly.';
 
 export function SupportingDocument({ id, kind, invoice, vehicle, settings, company, onReady }: Props) {
@@ -15,6 +15,7 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
   const [pages, setPages] = useState<ReactNode[][]>([]);
   const [ready, setReady] = useState(false);
   const title = kind === 'lou' ? 'Undertaking by Exporter' : kind === 'noc' ? 'NO OBJECTION CERTIFICATE' : 'BENEFICIARY CERTIFICATE';
+  const LUT_SIGNER = company.signatory || 'Authorized Signatory';
   const date = kind === 'lou' ? invoice.proformaDate : invoice.commercialInvoiceDate;
   const style = { '--reference-font-size': `${settings.printTableSize}pt`, '--support-body-size': `${settings.printBodySize}pt` } as CSSProperties;
   const blocks = useMemo(() => {
@@ -72,6 +73,6 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
   const heading = <div className={`support-title ${kind === 'lou' ? 'lut-title' : kind === 'noc' ? 'noc-title' : kind === 'beneficiary' ? 'bc-title' : ''}`} data-support-title><h2>{kind === 'noc' ? 'CANCELLATION OF CERTIFICATE LETTER / NO OBJECTION LETTER' : title}</h2></div>;
   return <div className="reference-invoice supporting-document" style={style} data-layout-ready={ready}>
     <div className="invoice-measure no-print" ref={probe} aria-hidden="true"><div className="invoice-sheet"><Letterhead invoice={invoice} settings={settings} />{heading}<div className="support-body">{blocks.map((block, index) => <div data-support-block key={index}>{block}</div>)}</div><PageFooter page={1} total={1} settings={settings} showPageNumber={kind === 'beneficiary'} /></div></div>
-    {pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`${title} page ${index + 1} of ${pages.length}`}><div className="invoice-page-main"><Letterhead invoice={invoice} settings={settings} />{kind === 'beneficiary' && index > 0 ? null : heading}<div className="support-body">{page.map((block, i) => <div data-support-block key={i}>{block}</div>)}</div></div><PageFooter page={index + 1} total={pages.length} settings={settings} showPageNumber={kind === 'beneficiary'} /></article>)}
+    {pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`${title} page ${index + 1} of ${pages.length}`}><div className="invoice-page-main">{invoiceReadiness(invoice).length > 0 && <div className="draft-watermark">DRAFT - FOR REVIEW</div>}<Letterhead invoice={invoice} settings={settings} />{kind === 'beneficiary' && index > 0 ? null : heading}<div className="support-body">{page.map((block, i) => <div data-support-block key={i}>{block}</div>)}</div></div><PageFooter page={index + 1} total={pages.length} settings={settings} showPageNumber={kind === 'beneficiary'} /></article>)}
   </div>;
 }

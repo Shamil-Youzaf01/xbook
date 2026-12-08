@@ -1,429 +1,114 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { 
-  X, 
-  UploadCloud, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertTriangle, 
-  FileText, 
-  ArrowRight,
-  RefreshCw,
-  Eye
-} from 'lucide-react';
-import { ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
+import { useEffect, useRef, useState } from 'react';
+import { Check, FileScan, UploadCloud, X } from 'lucide-react';
+import type { CatalogItem, ExportCase, VehicleItem } from '../types/exportTypes';
+import { isVehicleItem } from '../types/exportTypes';
+import { validateEngineNumber, normalizeEngineType } from '../utils/engineValidation';
+import { applyCatalog, matchCatalog, scanGroup, suggestScanGroups, type ScanGroup, type ScanPage } from '../utils/scanReview';
+import { checkDuplicates } from '../utils/vinValidator';
+import { FormField } from './FormField';
 import { RcDocumentPreview } from './RcDocumentPreview';
-import { splitEngineDetails } from '../utils/engineDetails';
-import { normalizeEngineType, validateEngineNumber } from '../utils/engineValidation';
-import { validateChassisNumber, checkDuplicates } from '../utils/vinValidator';
 
-interface DocumentExtractorModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  currentCase: ExportCase;
-  onAddExtractedVehicle: (vehicle: VehicleItem) => void;
-}
+export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, onAddExtractedVehicles }: {
+  isOpen: boolean; onClose: () => void; currentCase: ExportCase; catalog: CatalogItem[];
+  onAddExtractedVehicles: (vehicles: VehicleItem[]) => void;
+}) {
+  const controller = useRef<AbortController | null>(null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState('');
+  const [error, setError] = useState('');
+  const [pages, setPages] = useState<ScanPage[]>([]);
+  const [groups, setGroups] = useState<ScanGroup[]>([]);
+  const [active, setActive] = useState(0);
+  const [sourcePage, setSourcePage] = useState<number | undefined>();
+  const [mobilePanel, setMobilePanel] = useState<'source' | 'review'>('review');
+  const current = groups[active];
+  useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') requestClose(); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [onClose, groups.length, busy]);
 
-export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
-  isOpen,
-  onClose,
-  currentCase,
-  onAddExtractedVehicle,
-}) => {
+  function requestClose() {
+    if ((groups.length || busy) && !window.confirm('Close this scan? Vehicles you have not added will be discarded.')) return;
+    controller.current?.abort(); onClose();
+  }
 
-  const scanController = useRef<AbortController | null>(null);
-  useEffect(() => () => scanController.current?.abort(), []);
-  const [isExtracting, setIsExtracting] = useState(false);
-  const [ocrText, setOcrText] = useState('');
-  const [ocrProgress, setOcrProgress] = useState('Preparing OCR...');
-  const [extractionError, setExtractionError] = useState('');
-  const [itemType, setItemType] = useState<VehicleItem['itemType']>('motorcycle');
+  function update(patch: Partial<VehicleItem>) {
+    setGroups(previous => previous.map((group, index) => index !== active ? group : {
+      ...group, vehicle: { ...group.vehicle, ...patch,
+        isVerified: 'isVerified' in patch ? patch.isVerified : 'chassisNo' in patch || 'engineNo' in patch ? false : group.vehicle.isVerified,
+        missingFields: [...new Set([...(group.vehicle.missingFields || []).filter(key => !(key in patch)), ...(patch.missingFields || [])])],
+        fieldSources: { ...group.vehicle.fieldSources, ...Object.fromEntries(Object.keys(patch).map(key => [key, 'manual' as const])) },
+      },
+    }));
+  }
 
-  const [documentFile, setDocumentFile] = useState<File | null>(null);
-  const [sourceDocName, setSourceDocName] = useState('No document uploaded');
-  const [extractedNote, setExtractedNote] = useState<string>('Upload an image or PDF (up to 25 pages and 25 MB), then verify every extracted field before inserting it.');
-
-  // Editable fields in verification column
-  const [make, setMake] = useState(''); const [modelName, setModelName] = useState(''); const [mfgYear, setMfgYear] = useState('');
-  const [chassisNo, setChassisNo] = useState(''); const [engineNo, setEngineNo] = useState(''); const [colour, setColour] = useState('');
-  const [cc, setCc] = useState(''); const [engineType, setEngineType] = useState(''); const [hsnCode, setHsnCode] = useState(''); const [netWeight, setNetWeight] = useState('');
-  const [grossWeight, setGrossWeight] = useState(''); const [unitRate, setUnitRate] = useState(''); const [freight, setFreight] = useState('');
-  useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [onClose]);
-
-  const vinCheck = validateChassisNumber(chassisNo);
-  const engineNumberError = validateEngineNumber(engineNo);
-  const isDuplicate = currentCase.items
-    .filter(isVehicleItem)
-    .some((v) => v.chassisNo.trim().toUpperCase() === chassisNo.trim().toUpperCase());
-
-  // Scans stay on this device; only staff-confirmed vehicle fields are saved.
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file || isExtracting) return;
-    if (file.size > 25 * 1024 * 1024) { setExtractionError('Choose a document no larger than 25 MB.'); return; }
-    if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type) && !/\.(png|jpe?g|webp|pdf)$/i.test(file.name)) { setExtractionError('Choose a PNG, JPEG, WebP image or PDF.'); return; }
-    setSourceDocName(file.name); setIsExtracting(true); setExtractionError('');
-    setOcrText(''); setDocumentFile(file); setOcrProgress('Loading Tesseract...');
-    setMake(''); setModelName(''); setMfgYear(''); setChassisNo(''); setEngineNo('');
-    setColour(''); setCc(''); setEngineType(''); setHsnCode(''); setNetWeight('');
-    setGrossWeight(''); setUnitRate(''); setFreight(''); setItemType('other');
-    const controller = new AbortController();
-    scanController.current = controller;
+  async function upload(event: React.ChangeEvent<HTMLInputElement>) {
+    const selected = event.target.files?.[0]; event.target.value = '';
+    if (!selected || busy) return;
+    if (selected.size > 25 * 1024 * 1024) { setError('Choose a document no larger than 25 MB.'); return; }
+    if (!/\.(png|jpe?g|webp|pdf)$/i.test(selected.name)) { setError('Choose a PNG, JPEG, WebP image or PDF.'); return; }
+    controller.current?.abort();
+    const scan = new AbortController(); controller.current = scan;
+    setFile(selected); setSourcePage(undefined); setGroups([]); setPages([]); setActive(0); setError(''); setBusy(true); setProgress('Preparing private OCR…');
     try {
       const { scanRc } = await import('../utils/browserOcr');
-      const result = await scanRc(file, setOcrProgress, controller.signal);
-      if (controller.signal.aborted) return;
-      setOcrText(result.text);
-      const d = result.fields;
-      setItemType(d.itemType); setMake(d.make); setModelName(d.modelName);
-      setMfgYear(d.manufacturingMonthYear); setChassisNo(d.chassisNo); setEngineNo(d.engineNo);
-      setColour(d.colour);
-      setNetWeight(d.netWeight);
-      setGrossWeight(d.grossWeight);
-      const engine = splitEngineDetails(d.cc, d.engineType);
-      setCc(engine.cc); setEngineType(engine.engineType);
-      if (d.engineNumberWarning) setExtractionError(d.engineNumberWarning);
-      setExtractedNote('Scanned on your device with Tesseract. Check every field against the original. Missing fields must be entered manually.');
-      if (!result.text.trim()) setExtractionError('No readable text found. Try a sharper, well-lit scan or enter the details manually.');
-    } catch (error) {
-      if (controller.signal.aborted) return;
-      setExtractionError(error instanceof Error ? error.message : 'Scanning failed. Try a clearer image or enter the vehicle details manually.');
-    } finally { setIsExtracting(false); }
-  };
+      const result = await scanRc(selected, setProgress, scan.signal);
+      if (scan.signal.aborted) return;
+      setPages(result.pages); setGroups(suggestScanGroups(result.pages, selected.name));
+      if (!result.text.trim()) setError('No readable text found. Save a draft and enter details manually.');
+      setMobilePanel('review');
+    } catch (reason) {
+      if (!scan.signal.aborted) setError(reason instanceof Error ? reason.message : 'Scanning failed. Try a clearer scan or enter details manually.');
+    } finally { if (!scan.signal.aborted) setBusy(false); }
+  }
 
-  const handleConfirmVerification = () => {
-    if (engineNumberError) { setExtractionError(engineNumberError); return; }
-    const rateNum = parseFloat(unitRate) || 0;
-    const freightNum = parseFloat(freight) || 0;
-    const netNum = parseFloat(netWeight) || 0;
-    const grossNum = parseFloat(grossWeight) || 0;
-
-    const newVehicle: VehicleItem = {
-      id: `v-ext-${Date.now()}`,
-      itemType,
-      make: make.trim().toUpperCase(),
-      modelName: modelName.trim().toUpperCase(),
-      manufacturingMonthYear: mfgYear.trim(),
-      chassisNo: chassisNo.trim().toUpperCase(),
-      engineNo: engineNo.trim().toUpperCase(),
-      colour: colour.trim().toUpperCase(),
-      ...splitEngineDetails(cc, normalizeEngineType(engineType)),
-      hsnCode: hsnCode.trim(),
-      units: 1,
-      unitRate: rateNum,
-      freight: freightNum,
-      amount: rateNum,
-      netWeight: netNum,
-      grossWeight: grossNum,
-      isVerified: true,
-    };
-
-    onAddExtractedVehicle(newVehicle);
-    onClose();
-  };
+  const engineError = current ? validateEngineNumber(current.vehicle.engineNo) : null;
+  const identityReady = groups.length > 0 && groups.every(group => group.vehicle.isVerified && group.vehicle.chassisNo.trim() && !validateEngineNumber(group.vehicle.engineNo));
+  function save(verified: boolean) {
+    if (verified && !identityReady) { setError('Check the chassis and engine numbers for each vehicle, or save drafts to finish later.'); return; }
+    const vehicles = groups.map(group => ({ ...group.vehicle, isVerified: verified, amount: group.vehicle.units * group.vehicle.unitRate }));
+    const duplicates = checkDuplicates([...currentCase.items.filter(isVehicleItem), ...vehicles]);
+    if (duplicates.message) { setError(duplicates.message); return; }
+    onAddExtractedVehicles(vehicles); onClose();
+  }
+  function split() {
+    if (!current) return;
+    setGroups(previous => [...previous.slice(0, active), ...current.pages.map(number => scanGroup(pages.filter(page => page.number === number), file?.name || 'Scan')), ...previous.slice(active + 1)]);
+  }
+  function merge() {
+    if (!current || !groups[active + 1]) return;
+    const numbers = [...current.pages, ...groups[active + 1].pages];
+    setGroups(previous => [...previous.slice(0, active), scanGroup(pages.filter(page => numbers.includes(page.number)), file?.name || 'Scan'), ...previous.slice(active + 2)]);
+  }
 
   if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto">
-      <div role="dialog" aria-modal="true" aria-labelledby="extractor-title" className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-7xl h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
-        
-        {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
-              <Sparkles className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 id="extractor-title" className="text-base font-bold text-slate-900">
-                Document Extraction & Human Verification Screen
-              </h3>
-              <p className="text-xs text-slate-500">
-                Mandatory rule: Staff verifies engine & chassis side-by-side with source scan before inserting into invoice
-              </p>
-            </div>
+  return <div className="modal-backdrop scan-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="scan-title" className="scan-workspace">
+    <header className="scan-header"><div><p className="eyebrow">PRIVATE DOCUMENT SCANNING</p><h2 id="scan-title">Scan, review, add vehicles</h2><p className="muted">The RC stays on this device. Add pricing and HSN from saved products or finish them later.</p></div><button type="button" className="icon-button" aria-label="Close document extraction" onClick={requestClose}><X /></button></header>
+    <div className="scan-toolbar"><label className="primary-button"><UploadCloud size={17} />Upload RC / PDF<input type="file" aria-label="Upload RC or PDF" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={busy} onChange={upload} className="sr-only" /></label><span className="muted">Up to 25 pages · 25 MB</span><button type="button" className="secondary-button" disabled={busy} onClick={() => { setGroups([scanGroup([{ number: 1, text: '' }], 'Manual entry')]); setActive(0); }}>Enter manually</button><span className="scan-file-name">{file?.name}</span></div>
+    <div className="scan-mobile-tabs"><button type="button" aria-pressed={mobilePanel === 'review'} onClick={() => setMobilePanel('review')}>Review vehicles {groups.length > 0 && `(${groups.length})`}</button><button type="button" aria-pressed={mobilePanel === 'source'} onClick={() => setMobilePanel('source')}>View source</button></div>
+    <div className="scan-panels">
+      <div className={'scan-source ' + (mobilePanel !== 'source' ? 'scan-mobile-hidden' : '')}><RcDocumentPreview file={file} requestedPage={sourcePage} />{pages.length > 0 && <details className="scan-raw"><summary>Recognized text</summary><pre>{pages.filter(page => !current || current.pages.includes(page.number)).map(page => `Page ${page.number}\n${page.text}`).join('\n')}</pre></details>}</div>
+      <div className={'scan-review ' + (mobilePanel !== 'review' ? 'scan-mobile-hidden' : '')}>
+        {error && <p role="alert" className="storage-error">{error}</p>}
+        {busy ? <div className="scan-empty" role="status"><FileScan size={36} /><h3>Reading your document</h3><p>{progress}</p><p className="muted">Switch to View source while scanning.</p></div> : !current ? <div className="scan-empty"><FileScan size={40} /><h3>Start with an RC</h3><p>Upload a document to extract vehicle details. Nothing is added until you save.</p></div> : <>
+          <div className="scan-vehicle-tabs" aria-label="Scanned vehicles">{groups.map((group, index) => <button type="button" aria-pressed={index === active} key={group.id} onClick={() => { setActive(index); setSourcePage(group.pages[0]); }}>{group.vehicle.isVerified && <Check size={14} />}Vehicle {index + 1}<small>Pages {group.pages.join(', ')}</small></button>)}</div>
+          <div className="scan-group-tools"><span className="muted">Check suggested page groups.</span><button type="button" className="text-button" disabled={current.pages.length < 2} onClick={split}>Split into pages</button><button type="button" className="text-button" disabled={active === groups.length - 1} onClick={merge}>Combine with next</button>{groups.length > 1 && <button type="button" className="text-button" onClick={() => { setGroups(previous => previous.filter((_, index) => index !== active)); setActive(0); }}>Remove vehicle</button>}</div>
+          <div className="scan-section-heading"><h3>Vehicle identity</h3><span className="source-tag">From RC · check against source</span></div>
+          <div className="form-grid scan-fields">
+            <label className="field"><span>Vehicle category</span><select aria-label="Vehicle category" value={current.vehicle.itemType} onChange={event => update({ itemType: event.target.value as VehicleItem['itemType'] })}>{(['motorcycle', 'scooter', 'car', 'commercial', 'tractor', 'other'] as const).map(type => <option value={type} key={type}>{type === 'commercial' ? 'Commercial vehicle' : type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
+            {([['make', 'Manufacturer'], ['modelName', 'Model'], ['chassisNo', 'Chassis number'], ['engineNo', 'Engine Number'], ['manufacturingMonthYear', 'Manufacturing month / year'], ['colour', 'Colour'], ['cc', 'Capacity (CC)'], ['netWeight', 'Net Wt (KG)'], ['grossWeight', 'Gross Wt (KG)']] as const).map(([key, label]) => <div key={key}><FormField label={label} type={key.endsWith('Weight') ? 'number' : 'text'} min={key.endsWith('Weight') ? 0 : undefined} value={current.vehicle.missingFields?.includes(key) ? '' : current.vehicle[key]} onChange={value => update({ [key]: key.endsWith('Weight') ? Number(value) : value, ...(key.endsWith('Weight') && value === '' ? { missingFields: [key] } : {}) })} /><small className="field-origin">{current.vehicle.fieldSources?.[key] === 'catalog' ? 'Saved product' : current.vehicle.fieldSources?.[key] === 'manual' ? 'Entered manually' : current.vehicle.fieldSources?.[key] ? 'From RC' : 'Not found · optional for draft'}</small></div>)}
+            <label className="field"><span>Engine type</span><select aria-label="Engine type" value={normalizeEngineType(current.vehicle.engineType || '')} onChange={event => update({ engineType: event.target.value })}><option value="">Select later</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select></label>
           </div>
-
-          <div className="flex items-center gap-2">
-            <label className="cursor-pointer flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 shadow-xs">
-              <UploadCloud className="w-3.5 h-3.5 text-blue-600" />
-              <span>Upload New RC / Scan</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,application/pdf"
-                disabled={isExtracting}
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-            </label>
-
-            <button
-              onClick={onClose}
-              aria-label="Close document extraction"
-              className="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-200 transition-colors"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-
-        {/* Side-by-Side Verification Content */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 overflow-y-auto md:overflow-hidden">
-          
-          {/* LEFT: SOURCE DOCUMENT PREVIEW */}
-          <div className="flex flex-col min-h-[420px] md:min-h-0 bg-slate-100 p-4 md:overflow-y-auto">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
-                Original Document Scan
-              </span>
-              <span className="text-[11px] text-slate-500 truncate max-w-[200px]">
-                {sourceDocName}
-              </span>
-            </div>
-
-            <RcDocumentPreview file={documentFile} />
-
-            {ocrText && <details className="mt-3 text-xs"><summary>Recognized text</summary><pre className="whitespace-pre-wrap mt-2 select-text">{ocrText}</pre></details>}
-            <div className="mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-[11px] text-blue-900 flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span>
-                {extractedNote} Inspect the chassis engraving against the RC book text to avoid customs hold.
-              </span>
-            </div>
-          </div>
-
-          {/* RIGHT: EXTRACTED FIELDS & HUMAN VERIFICATION */}
-          <div className="flex flex-col min-h-0 bg-white p-5 md:overflow-y-auto">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
-                Extracted Fields & Verification
-              </span>
-              <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Staff Review Active
-              </span>
-            </div>
-
-            {isExtracting ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-500 py-12">
-                <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mb-3" />
-                <p className="text-xs font-semibold">Scanning with Tesseract on your device...</p>
-                <p className="text-[11px] text-slate-400 mt-1">{ocrProgress}</p>
-              </div>
-            ) : (
-              <div className="space-y-3.5 text-xs">
-                {extractionError && <div role="alert" className="p-2.5 bg-red-50 border border-red-300 rounded-lg text-red-800">{extractionError}</div>}
-                
-                {/* Duplicate / VIN Warnings */}
-                {isDuplicate && (
-                  <div className="p-2.5 bg-red-50 border border-red-300 rounded-lg text-red-800 text-[11px] flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
-                    <span><strong>Duplicate Chassis:</strong> VIN {chassisNo} is already present in this case!</span>
-                  </div>
-                )}
-
-                {vinCheck.warnings.length > 0 && (
-                  <div className="p-2.5 bg-amber-50 border border-amber-300 rounded-lg text-amber-800 text-[11px] flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>{vinCheck.warnings[0]}</span>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="col-span-2 block text-[11px] font-semibold text-slate-700">Vehicle category
-                    <select value={itemType} onChange={event => setItemType(event.target.value as VehicleItem['itemType'])} className="mt-1 w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg">
-                      <option value="motorcycle">Motorcycle</option><option value="scooter">Scooter</option><option value="car">Car</option><option value="commercial">Commercial vehicle</option><option value="tractor">Tractor</option><option value="other">Other vehicle</option>
-                    </select>
-                  </label>
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Make (Manufacturer)
-                    </label>
-                    <input
-                      type="text"
-                      value={make}
-                      onChange={(e) => setMake(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Model Name
-                    </label>
-                    <input
-                      type="text"
-                      value={modelName}
-                      onChange={(e) => setModelName(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 font-semibold"
-                    />
-                  </div>
-
-                  <div className="col-span-2">
-                    <div className="flex justify-between items-center mb-0.5">
-                      <label className="text-[11px] font-semibold text-slate-700">
-                        Chassis Number (VIN) *
-                      </label>
-                      <span className={`text-[10px] font-mono ${vinCheck.isValidVin17 ? 'text-emerald-600 font-bold' : 'text-amber-600'}`}>
-                        {chassisNo.length} Chars {vinCheck.isValidVin17 ? '(Valid 17-char VIN)' : ''}
-                      </span>
-                    </div>
-                    <input
-                      type="text"
-                      value={chassisNo}
-                      onChange={(e) => setChassisNo(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-blue-400 bg-blue-50/30 rounded-lg focus:ring-2 focus:ring-blue-600 font-mono font-bold uppercase tracking-wider"
-                    />
-                  </div>
-
-                  <div className="col-span-2">
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Engine Number *
-                    </label>
-                    <input
-                      type="text"
-                      value={engineNo}
-                      aria-label="Engine Number"
-                      aria-invalid={Boolean(engineNo && engineNumberError)}
-                      onChange={(e) => setEngineNo(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 font-mono font-bold uppercase tracking-wider"
-                    />
-                    {engineNo && engineNumberError && <p role="alert" className="text-red-700 mt-1">{engineNumberError}</p>}
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Mfg Month & Year
-                    </label>
-                    <input
-                      type="text"
-                      value={mfgYear}
-                      onChange={(e) => setMfgYear(e.target.value)}
-                      placeholder="MM-YYYY"
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Vehicle Colour
-                    </label>
-                    <input
-                      type="text"
-                      value={colour}
-                      onChange={(e) => setColour(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 uppercase"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      CC
-                    </label>
-                    <input
-                      type="text"
-                      value={cc}
-                      onChange={(e) => setCc(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">Engine type</label>
-                    <select aria-label="Engine type" value={normalizeEngineType(engineType)} onChange={e => setEngineType(e.target.value)} className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg"><option value="">Select fuel</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select>
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      HSN Code
-                    </label>
-                    <input
-                      type="text"
-                      value={hsnCode}
-                      onChange={(e) => setHsnCode(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-600 font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Net Wt (KG)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={netWeight}
-                      onChange={(e) => setNetWeight(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Gross Wt (KG)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={grossWeight}
-                      onChange={(e) => setGrossWeight(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Unit Rate (US $)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={unitRate}
-                      onChange={(e) => setUnitRate(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-[11px] font-semibold text-slate-700 mb-0.5">
-                      Freight (US $)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      value={freight}
-                      onChange={(e) => setFreight(e.target.value)}
-                      className="w-full text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 mt-2 border-t border-slate-200 flex items-center justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleConfirmVerification}
-                    disabled={isExtracting || !documentFile || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || Boolean(engineNumberError) || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
-                    className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs"
-                  >
-                    <CheckCircle2 className="w-4 h-4" />
-                    <span>Confirm & Insert Vehicle into Case</span>
-                  </button>
-                </div>
-
-              </div>
-            )}
-          </div>
-
-        </div>
-
+          {current.vehicle.engineNo && engineError && <p role="alert" className="field-error">{engineError}</p>}
+          <label className="checkbox-field verify-identity"><input type="checkbox" checked={Boolean(current.vehicle.isVerified)} disabled={!current.vehicle.chassisNo.trim() || Boolean(engineError)} onChange={event => update({ isVerified: event.target.checked })} /><span>I checked the chassis and engine numbers against the RC.</span></label>
+          <div className="scan-product"><h3>Use a saved product</h3><p className="muted">Choose once to fill HSN, rate and freight. RC identifiers are kept.</p><label className="field"><span>Saved product</span><select aria-label="Saved product" value={current.catalogId || ''} onChange={event => { const item = catalog.find(item => item.id === event.target.value); if (item) setGroups(previous => previous.map((group, index) => index === active ? applyCatalog(group, item) : group)); }}><option value="">Select later — save as draft</option>{catalog.filter(item => item.itemType !== 'spare').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{!current.catalogId && matchCatalog(current.vehicle, catalog).map(item => <button className="secondary-button" type="button" key={item.id} onClick={() => setGroups(previous => previous.map((group, index) => index === active ? applyCatalog(group, item) : group))}>Use suggested: {item.name}</button>)}</div>
+          <details className="scan-commercial"><summary>Invoice details (optional — can finish later)</summary><div className="form-grid">{([['hsnCode', 'HSN code'], ['unitRate', `Unit rate (${currentCase.currency})`], ['freight', `Freight (${currentCase.currency})`]] as const).map(([key, label]) => <FormField key={key} label={label} type={key === 'hsnCode' ? 'text' : 'number'} min={0} value={current.vehicle.missingFields?.includes(key) ? '' : current.vehicle[key]} onChange={value => update({ [key]: key === 'hsnCode' ? value : Number(value), ...(value === '' ? { missingFields: [key] } : {}) })} />)}</div></details>
+        </>}
       </div>
     </div>
-  );
-};
+    <footer className="scan-footer"><p>{groups.length ? `${groups.length} vehicle${groups.length === 1 ? '' : 's'} · ${groups.filter(group => group.vehicle.isVerified).length} identities checked` : 'Save incomplete work and finish it later.'}</p><div><button className="secondary-button" type="button" disabled={busy || !groups.length} onClick={() => save(false)}>Save {groups.length > 1 ? 'drafts' : 'draft'}</button><button className="primary-button" type="button" disabled={busy || !identityReady} onClick={() => save(true)}>Verify & add {groups.length > 1 ? `${groups.length} vehicles` : 'vehicle'}</button></div></footer>
+  </section></div>;
+}

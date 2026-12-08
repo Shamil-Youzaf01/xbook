@@ -10,14 +10,15 @@
     "preview": "node --import tsx server.ts --production",
     "clean": "rm -rf dist server.js",
     "lint": "node node_modules/typescript/bin/tsc --noEmit",
-    "test": "node --import tsx --test tests/workflow.test.ts",
+    "test": "node --import tsx --test tests/workflow.test.ts tests/invoiceAmounts.test.ts tests/rcOcrParser.test.ts tests/engineValidation.test.ts tests/scanReview.test.ts",
     "test:browser": "node --import tsx tests/documents.browser.mjs",
     "test:lists": "node --import tsx tests/lists.browser.mjs",
     "test:database": "node --import tsx --test tests/database.test.ts",
     "migrate:sqlite": "node --import tsx scripts/migrate-sqlite.ts",
     "prebuild": "node scripts/prepare-ocr.mjs",
     "predev": "node scripts/prepare-ocr.mjs",
-    "test:ocr": "node --import tsx --test tests/rcOcrParser.test.ts && node --import tsx tests/ocr.browser.mjs"
+    "test:ocr": "node --import tsx --test tests/rcOcrParser.test.ts && node --import tsx tests/ocr.browser.mjs",
+    "test:workspace": "node --import tsx tests/workspace.browser.mjs"
   },
   "dependencies": {
     "@tesseract.js-data/eng": "^1.0.0",

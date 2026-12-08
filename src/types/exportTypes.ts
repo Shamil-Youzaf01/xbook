@@ -13,6 +13,10 @@ export interface BaseItem {
   freight: number; // in USD
   amount: number; // in USD (units * unitRate)
   isVerified?: boolean;
+  missingFields?: string[];
+  fieldSources?: Record<string, 'document' | 'catalog' | 'manual'>;
+  sourcePages?: number[];
+  sourceName?: string;
 }
 
 export interface VehicleItem extends BaseItem {
@@ -60,6 +64,7 @@ export interface CatalogItem {
   defaultRate: number;
   defaultFreight: number;
   defaultColour?: string;
+  colours?: string[];
   defaultBoxCount?: number;
   defaultMfgYear?: string;
 }

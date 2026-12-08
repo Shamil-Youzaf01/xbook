@@ -1,0 +1,130 @@
+/* Workspace controls: document print styles are kept in invoice-template.css. */
+body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.mobile-nav-backdrop { display: none; }
+.advanced-details > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
+.advanced-details[open] > summary { margin-bottom: 20px; }
+@media screen and (min-width:1025px) {
+  .proforma-list td:nth-child(3), .proforma-list th:nth-child(3) { width: 220px; text-align: left; }
+  .proforma-list .status-badge { white-space: nowrap; font-size: 11px; }
+}
+.text-button { border: 0; background: transparent; color: #145a77; font: inherit; font-size: 12px; padding: 8px 3px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.text-button:disabled { color: #98a6b5; cursor: default; }
+.cloud-save-status { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: 11px; white-space: nowrap; color: #486257; }
+.cloud-save-status button { text-decoration: underline; padding: 4px; }
+.save-dot { width: 7px; height: 7px; border-radius: 100%; background: #20805b; }
+.save-pending .save-dot { background: #b98224; }
+.save-error .save-dot { background: #c54444; }
+.save-error { color: #ae3232; }
+.install-steps { list-style: decimal; padding: 20px; line-height: 1.7; }
+.install-steps li { margin-bottom: 15px; }
+.readiness-panel { margin: 16px 24px; padding: 18px 20px; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; border: 1px solid #d9e3eb; border-radius: 14px; background: #f5f9fc; font-size: 13px; }
+.readiness-panel ul { list-style: disc; padding-left: 20px; margin-top: 10px; line-height: 1.8; max-width: 640px; }
+.readiness-panel details { max-width: 100%; }
+.readiness-panel summary { cursor: pointer; color: #174c74; font-weight: 600; }
+.document-pack-button { order: -1; }
+.line-draft-meta { display: flex; align-items: center; gap: 9px; margin: 8px 0; flex-wrap: wrap; }
+.line-draft-meta input { max-width: 150px; }
+.bulk-edit-bar { padding: 16px; margin-bottom: 16px; background: #f4f8fb; border: 1px solid #d5e3ec; border-radius: 12px; display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.bulk-edit-bar .field { flex: 1; min-width: 130px; }
+.bulk-edit-bar p { flex-basis: 100%; }
+.verify-identity { margin: 16px 0; padding: 14px; background: #f1f8f3; border: 1px solid #d3e8db; border-radius: 10px; font-size: 12px; }
+.field-error { color: #b33232; font-size: 12px; margin: 8px 0; }
+.source-tag, .field-origin { color: #687e8f; font-size: 10px; }
+.field-origin { display: block; margin: 4px 0 0; }
+.scan-backdrop { padding: 22px; }
+.scan-workspace { display: flex; flex-direction: column; background: #fff; width: min(1380px, 100%); height: min(96dvh, 1100px); overflow: hidden; border-radius: 20px; box-shadow: 0 24px 80px #142d4540; }
+.scan-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 22px 26px 16px; border-bottom: 1px solid #e3eaf0; }
+.scan-header h2 { font-size: 22px; letter-spacing: -.5px; font-weight: 700; margin: 4px 0; }
+.scan-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 24px; border-bottom: 1px solid #e3eaf0; }
+.scan-file-name { margin-left: auto; font-size: 12px; color: #506578; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scan-panels { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+.scan-source { padding: 18px; background: #edf2f6; display: flex; flex-direction: column; min-height: 0; overflow: auto; }
+.scan-source .rc-preview-scroll { min-height: 200px; }
+.scan-review { min-width: 0; overflow: auto; padding: 20px 24px; }
+.scan-raw { font-size: 12px; padding-top: 12px; }
+.scan-raw pre { white-space: pre-wrap; max-height: 200px; overflow: auto; padding: 12px; background: white; border-radius: 8px; }
+.scan-empty { min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; color: #567085; }
+.scan-empty h3 { font-size: 20px; font-weight: 600; color: #203f56; }
+.scan-empty p { max-width: 340px; }
+.scan-vehicle-tabs { display: flex; gap: 8px; overflow: auto; padding-bottom: 10px; }
+.scan-vehicle-tabs button { display: flex; flex-wrap: wrap; gap: 5px; min-width: 100px; border: 1px solid #dbe5ed; border-radius: 10px; padding: 10px 12px; font-size: 12px; text-align: left; }
+.scan-vehicle-tabs button[aria-pressed=true] { border-color: #245c83; background: #edf5fa; color: #174e75; }
+.scan-vehicle-tabs small { width: 100%; color: #6a8093; font-size: 10px; }
+.scan-group-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-bottom: 1px solid #e6edf2; padding: 4px 0 14px; margin-bottom: 16px; }
+.scan-section-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px; margin-bottom: 14px; }
+.scan-section-heading h3, .scan-product h3 { font-size: 14px; font-weight: 650; }
+.scan-fields { gap: 14px; }
+.scan-product { border-top: 1px solid #e3ebf1; padding-top: 18px; }
+.scan-product .field { margin: 12px 0; }
+.scan-product .secondary-button { margin: 6px 0; }
+.scan-commercial { margin-top: 18px; padding: 14px; background: #f7f9fb; border: 1px solid #e5ebef; border-radius: 10px; }
+.scan-commercial summary { font-size: 12px; cursor: pointer; color: #335a76; }
+.scan-commercial .form-grid { margin-top: 14px; }
+.scan-footer { border-top: 1px solid #e3eaf0; padding: 14px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; background: #fff; }
+.scan-footer p { font-size: 12px; color: #607689; }
+.scan-footer > div { display: flex; gap: 10px; }
+.scan-mobile-tabs { display: none; }
+.shipment-overview { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; margin-bottom: 22px; }
+.shipment-overview button { padding: 20px; text-align: left; border: 1px solid #e0e8ee; border-radius: 14px; background: #fff; }
+.shipment-overview strong { display: block; font-size: 25px; letter-spacing: -1px; margin: 5px 0; }
+.shipment-overview span { font-size: 12px; color: #6a7d8b; }
+.shipment-overview button[aria-pressed=true] { border-color: #337298; background: #f4f9fc; }
+.invoice-next-step { display: block; margin-top: 6px; color: #647d8d; font-size: 11px; max-width: 220px; }
+@media screen and (max-width:767px) {
+  .mobile-nav-backdrop { display: block; position: fixed; inset: 0; background: #112d4466; z-index: 45; border: 0; }
+  .toast-region .app-toast:not(:last-child):not(.error) { display: none; }
+  .topbar { height: auto; min-height: 62px; flex-wrap: wrap; padding: 10px 12px; gap: 9px; }
+  .topbar-account { margin-left: auto; }
+  .topbar-account > span { display: none; }
+  .cloud-save-status { margin-left: 0; font-size: 10px; }
+  .install-app-button { font-size: 11px; padding: 8px !important; }
+  .topbar-account button { font-size: 11px; padding: 8px; }
+  .readiness-panel { margin: 12px; padding: 14px; }
+  .workflow-progress { margin: 12px; padding: 12px; }
+  .workflow-progress > div { overflow: auto; max-width: 100%; }
+  .workflow-progress > div > button { min-width: 130px; }
+  .invoice-tabs { position: sticky; top: 0; z-index: 10; background: white; padding: 8px 12px; display: flex; overflow: auto; gap: 6px; }
+  .invoice-tabs button { flex: 1; white-space: nowrap; font-size: 12px; min-height: 44px; }
+  .scan-backdrop { padding: 0; align-items: stretch; }
+  .scan-workspace { width: 100%; height: 100dvh; border-radius: 0; }
+  .scan-header { padding: 16px; }
+  .scan-header h2 { font-size: 19px; }
+  .scan-header .muted { font-size: 11px; }
+  .scan-toolbar { padding: 10px 14px; gap: 8px; }
+  .scan-toolbar .muted { font-size: 10px; }
+  .scan-file-name { display: none; }
+  .scan-toolbar .primary-button, .scan-toolbar .secondary-button { padding: 10px; font-size: 12px; }
+  .scan-mobile-tabs { display: flex; padding: 8px 14px; gap: 8px; border-bottom: 1px solid #e3eaf0; }
+  .scan-mobile-tabs button { flex: 1; padding: 11px 8px; font-size: 12px; border-radius: 8px; color: #557086; background: #f0f4f7; }
+  .scan-mobile-tabs button[aria-pressed=true] { background: #163f61; color: #fff; }
+  .scan-panels { display: flex; min-height: 0; }
+  .scan-source, .scan-review { width: 100%; padding: 14px; flex: 1; }
+  .scan-mobile-hidden { display: none; }
+  .scan-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 10px; }
+  .scan-fields > div:nth-child(3), .scan-fields > div:nth-child(4) { grid-column: 1 / -1; }
+  .scan-footer { padding: 10px 14px max(12px,env(safe-area-inset-bottom)); gap: 8px; }
+  .scan-footer > div { width: 100%; }
+  .scan-footer button { flex: 1; font-size: 12px; min-height: 44px; padding: 10px; }
+  .scan-group-tools { gap: 5px 12px; }
+  .scan-group-tools > span { width: 100%; }
+  .shipment-overview { gap: 8px; margin-bottom: 14px; }
+  .shipment-overview button { padding: 12px 10px; }
+  .shipment-overview strong { font-size: 22px; }
+  .shipment-overview span { font-size: 10px; }
+  .proforma-list { min-width: 0; display: block; }
+  .proforma-list thead { display: none; }
+  .proforma-list tbody { display: grid; gap: 12px; padding: 12px; }
+  .proforma-list tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 14px; border: 1px solid #e2e9ee; border-radius: 12px; gap: 8px; }
+  .proforma-list tbody td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
+  .proforma-list tbody td:nth-child(2), .proforma-list tbody td:nth-child(3) { grid-column: 1; }
+  .proforma-list tbody td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
+  .proforma-list tbody td:last-child { grid-column: 2; grid-row: 2 / 4; align-self: end; }
+  .document-download-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 8px; }
+  .document-download-actions .document-pack-button { grid-column: 1 / -1; }
+  .document-download-actions button { min-width: 0; font-size: 11px; justify-content: center; }
+  input, select, textarea { font-size: 16px !important; }
+  button, a, summary { touch-action: manipulation; }
+  .modal-backdrop:not(.scan-backdrop) { padding: 10px; align-items: center; }
+  .modal-card { max-height: 92dvh; overflow-y: auto; border-radius: 16px; width: 100%; }
+  .form-actions { position: sticky; bottom: -16px; background: white; padding: 14px 0 max(14px,env(safe-area-inset-bottom)); z-index: 2; }
+}

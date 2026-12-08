@@ -121,3 +121,23 @@ test('the legacy default application name migrates to Xbook', () => {
   assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, appName: 'AutoExport' }).appName, 'Xbook');
   assert.equal(normalizeSettings({ ...DEFAULT_SETTINGS, appName: 'Custom name' }).appName, 'Custom name');
 });
+
+test('catalog CSV accepts quoted names, colours, and spares without makes', async () => {
+  const { parseCatalogCsv, CATALOG_CSV_TEMPLATE, mergeCatalogItems } = await import('../src/utils/catalogCsv');
+  const items = parseCatalogCsv('\uFEFF' + CATALOG_CSV_TEMPLATE);
+  assert.equal(items.length, 2);
+  assert.deepEqual(items[0].colours, ['Black', 'Red', 'Grey']);
+  assert.equal(items[0].engineType, 'PETROL ENGINE');
+  assert.equal(items[1].make, '');
+  assert.equal(items[1].defaultNetWeight, 3.5);
+  assert.equal(items[1].defaultBoxCount, undefined);
+  const quoted = parseCatalogCsv('name,itemType,make,hsnCode\n"Seat, touring ""deluxe""",spare,,87141090');
+  assert.equal(quoted[0].name, 'Seat, touring "deluxe"');
+  const merged = mergeCatalogItems([{ ...items[0], id: 'existing', colours: ['Blue'] }], items);
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].id, 'existing');
+  assert.ok(merged[0].colours?.includes('Blue'));
+  assert.throws(() => parseCatalogCsv('name,itemType,hsnCode,defaultRate\nSeat,spare,001,-2'), /Row 2.*non-negative/);
+  assert.throws(() => parseCatalogCsv('name,itemType,hsnCode\nBike,motorcycle,001'), /vehicle make/);
+  assert.throws(() => parseCatalogCsv('name,itemType,hsnCode\n"broken'), /Unclosed/);
+});
