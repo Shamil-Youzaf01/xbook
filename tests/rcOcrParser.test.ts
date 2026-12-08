@@ -46,3 +46,13 @@ test('unladen weight on the RC is the per-vehicle net weight in kilograms', () =
   assert.equal(parseRcText('Unladen weight(kgs): Not available').netWeight, '');
   assert.equal(parseRcText('No weight recorded').netWeight, '');
 });
+
+test('gross vehicle weight maps to gross weight separately from unladen weight', () => {
+  const fields = parseRcText('Unladen weight(kgs): 187\nGross Vehicle Weight(kgs): 350');
+  assert.equal(fields.netWeight, '187');
+  assert.equal(fields.grossWeight, '350');
+  assert.equal(parseRcText('GROSS VEHICLE WEIGHT (KGS): 1,250.5').grossWeight, '1250.5');
+  assert.equal(parseRcText('Gross Wt (KG): 400').grossWeight, '400');
+  assert.equal(parseRcText('Unladen weight(kgs): 187').grossWeight, '');
+  assert.equal(parseRcText('Gross Vehicle Weight(kgs): Not available').grossWeight, '');
+});
