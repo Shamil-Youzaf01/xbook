@@ -1,4 +1,5 @@
 import { ExportCase, isVehicleItem } from '../types/exportTypes';
+import { calculateItemAmounts } from './calculations';
 
 export function exportCaseToCSV(exportCase: ExportCase): void {
   const headers = [
@@ -42,7 +43,7 @@ export function exportCaseToCSV(exportCase: ExportCase): void {
       item.grossWeight,
       item.unitRate,
       item.freight,
-      item.amount,
+      calculateItemAmounts(item).amount,
     ];
   });
 

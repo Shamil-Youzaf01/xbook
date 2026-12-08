@@ -1,6 +1,6 @@
 import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { AppSettings, CompanyInfo, ExportCase, ExportItem, isVehicleItem } from '../types/exportTypes';
-import { calculateCaseSummary, formatCurrency, formatWeight } from '../utils/calculations';
+import { calculateCaseSummary, calculateItemAmounts, formatCurrency, formatWeight } from '../utils/calculations';
 import { numberToWordsUSD } from '../utils/numberToWords';
 import { invoiceDetailRows } from '../utils/invoiceDetails';
 import { formatEngineDetails } from '../utils/engineDetails';
@@ -57,7 +57,7 @@ function ItemRow({ line, symbol, showEngine }: { line: InvoiceLine; symbol: stri
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
     <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'Unit' : 'Units'}</strong><div>HSN Code:<br />{item.hsnCode}</div></td>
     <td className="reference-description">{vehicle ? <><strong>{item.modelName}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{item.description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
-    <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(item.amount, symbol)}</td>
+    <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
   </tr>;
 }
 
@@ -69,7 +69,7 @@ function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyIn
   const banks = [ ['A/C NAME', invoice.bankDetails.acName], ['ACCOUNT NUMBER', invoice.bankDetails.accountNumber], ['BANK NAME', invoice.bankDetails.bankName], ['IFSC CODE', invoice.bankDetails.ifscCode], ['SWIFT CODE', invoice.bankDetails.swiftCode], ['BRANCH ADDRESS', invoice.bankDetails.branchAddress] ];
   return <section className="reference-summary">
     <table className="reference-goods-table reference-total-table"><ColumnWidths /><tbody>
-      <tr className="reference-total-line"><td colSpan={3}>TOTAL : {quantitySummary}</td><td>{money(totals.totalFreight)}</td><td /><td>{money(totals.fobAmount)}</td></tr>
+      <tr className="reference-total-line"><td colSpan={3}>TOTAL : {quantitySummary}</td><td>{money(totals.totalFreight)}</td><td /><td>{money(totals.lineTotal)}</td></tr>
       <tr><td colSpan={2} className="reference-total-weights"><div><strong>TOTAL NET WT.</strong><span>{formatWeight(totals.totalNetWeight)} KGS</span></div><div><strong>TOTAL GROSS WT.</strong><span>{formatWeight(totals.totalGrossWeight)} KGS</span></div></td><td><strong>DESCRIPTION:</strong></td><td colSpan={3} className="reference-financials"><strong>BREAK UP IN {invoice.currencySymbol}</strong><dl><div><dt>FOB</dt><dd>{money(totals.fobAmount)}</dd></div><div><dt>FREIGHT</dt><dd>{money(totals.totalFreight)}</dd></div><div><dt>ROUND OFF</dt><dd>{money(totals.roundOff)}</dd></div></dl></td></tr>
       <tr className="reference-grand-total"><td colSpan={5}>TOTAL CNF VALUE :</td><td>{money(totals.cnfTotal)}</td></tr>
       {['USD', 'US $'].includes(invoice.currency.toUpperCase()) && <tr><td colSpan={6} className="reference-amount-words">AMOUNT IN WORDS: {numberToWordsUSD(totals.cnfTotal)}</td></tr>}

@@ -9,9 +9,18 @@ export interface CaseSummary {
   totalGrossWeight: number;
   fobAmount: number;
   totalFreight: number;
+  lineTotal: number;
   roundOff: number;
   cnfTotal: number;
   unitSummaryText: string; // e.g. "8 BIKES & 92 BOXES"
+}
+
+// Freight is the total for this line, not a per-unit charge. Derive amounts
+// from the editable fields so older saved goods-only amounts also display correctly.
+export function calculateItemAmounts(item: ExportItem) {
+  const fobAmount = Math.round((Number(item.units) || 0) * (Number(item.unitRate) || 0) * 100) / 100;
+  const freight = Math.round((Number(item.freight) || 0) * 100) / 100;
+  return { fobAmount, freight, amount: Math.round((fobAmount + freight) * 100) / 100 };
 }
 
 export function calculateItemWeights(item: ExportItem) {
@@ -43,8 +52,9 @@ export function calculateCaseSummary(exportCase: ExportCase): CaseSummary {
     const weights = calculateItemWeights(item);
     totalNetWeight += weights.netWeight;
     totalGrossWeight += weights.grossWeight;
-    fobAmount += Number(item.amount) || (Number(item.units) * Number(item.unitRate));
-    totalFreight += Number(item.freight) || 0;
+    const amounts = calculateItemAmounts(item);
+    fobAmount += amounts.fobAmount;
+    totalFreight += amounts.freight;
   }
 
   const roundOff = exportCase.roundOff !== undefined ? exportCase.roundOff : 0;
@@ -68,6 +78,7 @@ export function calculateCaseSummary(exportCase: ExportCase): CaseSummary {
     totalGrossWeight: Math.round(totalGrossWeight * 1000) / 1000,
     fobAmount: Math.round(fobAmount * 100) / 100,
     totalFreight: Math.round(totalFreight * 100) / 100,
+    lineTotal: Math.round((fobAmount + totalFreight) * 100) / 100,
     roundOff,
     cnfTotal,
     unitSummaryText,
