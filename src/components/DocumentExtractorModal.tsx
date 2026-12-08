@@ -76,6 +76,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
       setItemType(d.itemType); setMake(d.make); setModelName(d.modelName);
       setMfgYear(d.manufacturingMonthYear); setChassisNo(d.chassisNo); setEngineNo(d.engineNo);
       setColour(d.colour);
+      setNetWeight(d.netWeight);
       const engine = splitEngineDetails(d.cc, d.fuelType ? `${d.fuelType} ENGINE` : '');
       setCc(engine.cc); setEngineType(engine.engineType);
       setExtractedNote('Scanned on your device with Tesseract. Check every field against the original. Missing fields must be entered manually.');

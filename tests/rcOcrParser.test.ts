@@ -36,3 +36,13 @@ test('maker class and engine capacity are not mistaken for manufacturer or engin
   assert.equal(fields.engineNo, '');
   assert.equal(fields.cc, '350');
 });
+
+test('unladen weight on the RC is the per-vehicle net weight in kilograms', () => {
+  assert.equal(parseRcText('Unladen weight(kgs): 187').netWeight, '187');
+  assert.equal(parseRcText('UNLADEN WEIGHT (KGS) : 187.5').netWeight, '187.5');
+  assert.equal(parseRcText('Unladen Weight: 1,250 kg').netWeight, '1250');
+  assert.equal(parseRcText('Net Weight (kg): 200').netWeight, '200');
+  assert.equal(parseRcText('Gross Vehicle Weight (kgs): 350').netWeight, '');
+  assert.equal(parseRcText('Unladen weight(kgs): Not available').netWeight, '');
+  assert.equal(parseRcText('No weight recorded').netWeight, '');
+});

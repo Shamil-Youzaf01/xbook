@@ -8,6 +8,7 @@ const labels = {
   colour: 'colou?r',
   cc: 'cubic\\s*capacity|engine\\s*capacity|cc',
   fuelType: 'fuel(?:\\s*(?:type|used))?',
+  netWeight: '(?:unladen|net)\\s*(?:weight|wt\\.?)\\s*(?:\\(\\s*kgs?\\.?\\s*\\)|kgs?\\b)?',
   tempRegNo: '(?:temporary\\s*)?registration\\s*(?:no\\.?|number)|regn\\.?\\s*no\\.?',
 };
 
@@ -28,6 +29,7 @@ export function parseRcText(text: string) {
     engineNo: identifier(fields.engineNo),
     manufacturingMonthYear: manufacture ? `${manufacture[1].padStart(2, '0')}-${manufacture[2]}` : '',
     cc: fields.cc.match(/\d+(?:\.\d+)?/)?.[0] || '',
+    netWeight: fields.netWeight.match(/^\d+(?:,\d{3})*(?:\.\d+)?/)?.[0].replace(/,/g, '') || '',
     itemType: /motorcycle|motor cycle|m-cycle/i.test(clean) ? 'motorcycle' as const : /scooter/i.test(clean) ? 'scooter' as const : 'other' as const,
   };
 }
