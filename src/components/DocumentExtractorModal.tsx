@@ -11,6 +11,7 @@ import {
   Eye
 } from 'lucide-react';
 import { ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
+import { RcDocumentPreview } from './RcDocumentPreview';
 import { splitEngineDetails } from '../utils/engineDetails';
 import { validateChassisNumber, checkDuplicates } from '../utils/vinValidator';
 
@@ -36,7 +37,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
   const [extractionError, setExtractionError] = useState('');
   const [itemType, setItemType] = useState<VehicleItem['itemType']>('motorcycle');
 
-  const [documentPreviewUrl, setDocumentPreviewUrl] = useState<string | null>(null);
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
   const [sourceDocName, setSourceDocName] = useState('No document uploaded');
   const [extractedNote, setExtractedNote] = useState<string>('Upload a source document, then verify every extracted field before inserting it.');
 
@@ -60,16 +61,13 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
     if (file.size > 10 * 1024 * 1024) { setExtractionError('Choose a document smaller than 10 MB.'); return; }
     if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type) && !/\.(png|jpe?g|webp|pdf)$/i.test(file.name)) { setExtractionError('Choose a PNG, JPEG, WebP image or PDF.'); return; }
     setSourceDocName(file.name); setIsExtracting(true); setExtractionError('');
-    setOcrText(''); setDocumentPreviewUrl(null); setOcrProgress('Loading Tesseract...');
+    setOcrText(''); setDocumentFile(file); setOcrProgress('Loading Tesseract...');
     setMake(''); setModelName(''); setMfgYear(''); setChassisNo(''); setEngineNo('');
     setColour(''); setCc(''); setEngineType(''); setHsnCode(''); setNetWeight('');
     setGrossWeight(''); setUnitRate(''); setFreight(''); setItemType('other');
     const controller = new AbortController();
     scanController.current = controller;
     try {
-      const source = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('The file could not be read.')); reader.readAsDataURL(file); });
-      if (controller.signal.aborted) return;
-      setDocumentPreviewUrl(source);
       const { scanRc } = await import('../utils/browserOcr');
       const result = await scanRc(file, setOcrProgress, controller.signal);
       if (controller.signal.aborted) return;
@@ -122,10 +120,10 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto">
-      <div role="dialog" aria-modal="true" aria-labelledby="extractor-title" className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby="extractor-title" className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-7xl h-[94vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
         
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5 border-b border-slate-200 bg-slate-50 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center font-bold">
               <Sparkles className="w-4 h-4" />
@@ -164,10 +162,10 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
         </div>
 
         {/* Side-by-Side Verification Content */}
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-slate-200 overflow-y-auto md:overflow-hidden">
           
           {/* LEFT: SOURCE DOCUMENT PREVIEW */}
-          <div className="flex flex-col bg-slate-100 p-4 overflow-y-auto">
+          <div className="flex flex-col min-h-[420px] md:min-h-0 bg-slate-100 p-4 md:overflow-y-auto">
             <div className="flex items-center justify-between mb-2">
               <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
                 Original Document Scan
@@ -177,28 +175,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
               </span>
             </div>
 
-            <div className="flex-1 bg-white border border-slate-300 rounded-lg p-2 shadow-inner flex items-center justify-center overflow-hidden min-h-[350px]">
-              {documentPreviewUrl ? (
-                documentPreviewUrl.startsWith('data:application/pdf') ? (
-                  <iframe
-                    src={documentPreviewUrl}
-                    className="w-full h-full min-h-[400px] border-0"
-                    title="Source PDF"
-                  />
-                ) : (
-                  <img
-                    src={documentPreviewUrl}
-                    alt="Document Scan"
-                    className="max-w-full max-h-full object-contain"
-                  />
-                )
-              ) : (
-                <div className="text-center p-6 text-slate-400">
-                  <FileText className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                  <p className="text-xs">No scan preview available</p>
-                </div>
-              )}
-            </div>
+            <RcDocumentPreview file={documentFile} />
 
             {ocrText && <details className="mt-3 text-xs"><summary>Recognized text</summary><pre className="whitespace-pre-wrap mt-2 select-text">{ocrText}</pre></details>}
             <div className="mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-[11px] text-blue-900 flex items-start gap-2">
@@ -210,7 +187,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
           </div>
 
           {/* RIGHT: EXTRACTED FIELDS & HUMAN VERIFICATION */}
-          <div className="flex flex-col bg-white p-5 overflow-y-auto">
+          <div className="flex flex-col min-h-0 bg-white p-5 md:overflow-y-auto">
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-900 uppercase tracking-wide">
                 Extracted Fields & Verification
@@ -423,7 +400,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmVerification}
-                    disabled={isExtracting || !documentPreviewUrl || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || !engineNo.trim() || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
+                    disabled={isExtracting || !documentFile || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || !engineNo.trim() || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
                     className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs"
                   >
                     <CheckCircle2 className="w-4 h-4" />

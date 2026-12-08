@@ -1,5 +1,6 @@
 import { createWorker } from 'tesseract.js';
 import { parseRcText } from './rcOcrParser';
+import { openPdf } from './pdfDocument';
 
 export async function scanRc(file: File, progress: (message: string) => void, signal?: AbortSignal) {
   signal?.throwIfAborted();
@@ -16,10 +17,7 @@ export async function scanRc(file: File, progress: (message: string) => void, si
   try {
     signal?.throwIfAborted();
     if (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)) {
-      const pdfjs = await import('pdfjs-dist');
-      const { default: workerUrl } = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
-      pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-      const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false });
+      const task = await openPdf(file);
       try {
         const document = await task.promise;
         if (document.numPages > 5) throw new Error('Choose an RC PDF with no more than 5 pages.');
