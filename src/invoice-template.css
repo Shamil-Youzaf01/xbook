@@ -73,7 +73,9 @@
 .reference-declaration { border-left: .6pt solid #000; display: flex; flex-direction: column; }
 .reference-declaration > div:first-child { padding: 2mm; border-bottom: .6pt solid #000; }
 .reference-declaration h3 { font-weight: bold; margin-bottom: 2mm; font-size: 1em; }
-.reference-signature { padding: 2mm; height: 29mm; box-sizing: border-box; text-align: center; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.reference-signature { padding: 2mm; height: 29mm; box-sizing: border-box; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: space-between; overflow: hidden; }
+.reference-signature > p, .reference-signature > strong { flex-shrink: 0; margin: 0; }
+.reference-signature-image { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .reference-signature-space { height: 12mm; }
 .reference-page-footer { flex-shrink: 0; padding-top: 2mm; font-size: 8pt; }
 .reference-page-footer > div:first-child { display: flex; justify-content: space-between; gap: 3mm; padding-bottom: 1mm; }
@@ -115,7 +117,7 @@
 .lut-seal-space .document-seal-image { margin: 0; }
 .signature-space { display: flex; align-items: center; justify-content: flex-start; overflow: hidden; }
 .signature-space .document-seal-image { max-width: 38mm; max-height: 15mm; margin: 0; }
-.reference-signature .document-seal-image { max-width: 38mm; max-height: 23mm; }
+.reference-signature .document-seal-image { max-width: 38mm; max-height: 16mm; }
 .noc-title { padding: 3mm 0 5mm; }
 .noc-title h2 { font-size: 13pt; margin: 0; }
 .noc-date { text-align: right; font-size: 1.05em; }
