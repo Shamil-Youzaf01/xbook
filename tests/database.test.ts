@@ -11,6 +11,34 @@ process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || '';
 process.env.DATABASE_PATH = path.join(directory, 'test.db');
 delete process.env.RENDER;
 
+test('startup retries temporary connection failures without leaking driver secrets', async () => {
+  const { initializeDatabaseWithRetry, databaseFailure } = await import('../database');
+  const logs: string[] = [];
+  const delays: number[] = [];
+  let calls = 0;
+  await initializeDatabaseWithRetry(async () => {
+    if (++calls < 3) throw new Error('timeout expired postgresql://owner:SECRET@private-host/db');
+  }, message => logs.push(message), async delay => { delays.push(delay); });
+  assert.equal(calls, 3);
+  assert.deepEqual(delays, [2000, 4000]);
+  assert.ok(logs.every(message => !/SECRET|private-host|postgresql:/.test(message)));
+  calls = 0;
+  await assert.rejects(initializeDatabaseWithRetry(async () => {
+    calls++;
+    throw { code: '28P01', message: 'password SECRET rejected' };
+  }, message => logs.push(message), async () => {}));
+  assert.equal(calls, 1);
+  assert.ok(logs.at(-1)?.includes('authentication failed'));
+  calls = 0;
+  await assert.rejects(initializeDatabaseWithRetry(async () => {
+    calls++;
+    throw { code: 'ETIMEDOUT' };
+  }, () => {}, async () => {}));
+  assert.equal(calls, 3);
+  assert.equal(databaseFailure({ code: 'ENOTFOUND' }).retryable, false);
+  assert.match(databaseFailure({ code: 'CERT_HAS_EXPIRED' }).summary, /TLS verification failed/);
+});
+
 test('accounts, session revocation, schema reinitialization persistence and atomic revisions', async () => {
   const { initializeDatabase, closeDatabase, database } = await import('../database');
   const auth = await import('../authDatabase');

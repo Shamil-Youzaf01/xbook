@@ -1,5 +1,5 @@
 import express, { type RequestHandler } from 'express';
-import { initializeDatabase } from './database';
+import { initializeDatabaseWithRetry } from './database';
 const asyncRoute = (handler: RequestHandler): RequestHandler => (req, res, next) => { Promise.resolve().then(() => handler(req, res, next)).catch(next); };
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -47,7 +47,7 @@ registerPdfExport(app);
 
 // Setup Vite in Dev or serve static in Prod
 async function startServer() {
-  await initializeDatabase();
+  await initializeDatabaseWithRetry();
   if (!production) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
