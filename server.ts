@@ -4,7 +4,6 @@ const asyncRoute = (handler: RequestHandler): RequestHandler => (req, res, next)
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
-import { GoogleGenAI } from '@google/genai';
 import { registerPdfExport } from './pdfExport';
 import { authStatus, changePassword, clearSessionCookie, createFirstUser, currentUser, login, logout, readState, requireAuth, sessionCookie, writeState } from './authDatabase';
 import { validateStoredValue } from './src/utils/stateValidation';
@@ -45,94 +44,6 @@ app.post('/api/auth/change-password', asyncRoute(async (req, res) => { try { if 
 app.get('/api/state/:key', asyncRoute(async (req, res) => { const row = await readState(currentUser(req)!.id, req.params.key); return row ? res.json({ value: JSON.parse(row.value), revision: row.revision }) : res.status(404).json({ error: 'No saved value.' }); }));
 app.put('/api/state/:key', asyncRoute(async (req, res) => { if (!/^[a-zA-Z0-9_-]{1,100}$/.test(req.params.key)) return res.status(400).json({ error: 'Invalid storage key.' }); const validationError = validateStoredValue(req.params.key, req.body?.value); if (validationError) return res.status(400).json({ error: validationError }); const value = JSON.stringify(req.body?.value); if (!value || Buffer.byteLength(value) > 12 * 1024 * 1024) return res.status(400).json({ error: 'Saved data is too large.' }); const expectedRevision = Number.isInteger(req.body?.revision) ? Number(req.body.revision) : undefined; const revision = await writeState(currentUser(req)!.id, req.params.key, value, expectedRevision); if (revision === null) return res.status(409).json({ error: 'This data changed in another tab. Reload before saving again.' }); return res.json({ success: true, revision }); }));
 registerPdfExport(app);
-
-// Gemini Document Extraction Endpoint
-app.post('/api/extract-document', async (req, res) => {
-  try {
-    const { imageBase64, mimeType = 'image/jpeg', documentType = 'vehicle_document' } = req.body;
-
-    if (!imageBase64 || typeof imageBase64 !== 'string') {
-      return res.status(400).json({ error: 'imageBase64 is required' });
-    }
-    if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mimeType)) return res.status(400).json({ error: 'Upload a PNG, JPEG, WebP, or PDF document.' });
-    const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '');
-    if (!/^[A-Za-z0-9+/=]+$/.test(cleanBase64) || Buffer.byteLength(cleanBase64, 'base64') > 10 * 1024 * 1024) return res.status(400).json({ error: 'The document is invalid or exceeds 10 MB.' });
-
-    const apiKey = process.env.GEMINI_API_KEY;
-
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      return res.status(503).json({ error: 'Automatic extraction is unavailable because GEMINI_API_KEY is not configured. Enter the item manually or configure the key.' });
-    }
-
-    const ai = new GoogleGenAI({ apiKey });
-
-    const prompt = `You are an expert Indian automotive customs & RTO document parser.
-Analyze this uploaded document (which may be a Temporary Registration Certificate, Form 21 Sale Certificate, RC Book, or Commercial Invoice).
-Extract the vehicle or item specifications accurately.
-
-Return strict JSON only matching this schema:
-{
-  "itemType": "motorcycle" | "scooter" | "car" | "commercial" | "tractor" | "other",
-  "make": string (e.g. "CLASSIC LEGENDS PVT LTD", "BAJAJ AUTO LTD", "ROYAL-ENFIELD"),
-  "modelName": string (e.g. "USED JAWA 42 BOBBER", "USED KTM DUKE 390", "USED HUNTER 350"),
-  "engineNo": string,
-  "chassisNo": string (17-char VIN if available),
-  "tempRegNo": string,
-  "manufacturingMonthYear": string (MM-YYYY format, e.g. "08-2026"),
-  "colour": string,
-  "cc": string (e.g. "334 CC" or "349.32"),
-  "fuelType": string,
-  "netWeight": number,
-  "grossWeight": number,
-  "hsnCode": string (e.g. "87113010" for motorcycles >250cc, "87112010" for scooters/motorcycles <=250cc, "8703" for passenger cars),
-  "rate": number (estimated value if present, else 0),
-  "freight": number (if present, else 0),
-  "confidence": {
-    "make": number (0-1),
-    "modelName": number (0-1),
-    "chassisNo": number (0-1),
-    "engineNo": number (0-1),
-    "manufacturingMonthYear": number (0-1),
-    "colour": number (0-1),
-    "cc": number (0-1),
-    "hsnCode": number (0-1)
-  },
-  "rawSummary": string
-}`;
-
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                data: cleanBase64,
-                mimeType,
-              },
-            },
-          ],
-        },
-      ],
-      config: {
-        responseMimeType: 'application/json',
-      },
-    });
-
-    const text = response.text || '{}';
-    const parsedData = JSON.parse(text);
-
-    return res.json({
-      success: true,
-      data: parsedData,
-    });
-  } catch (error: any) {
-    console.warn('AI extraction failed:', error?.message || error);
-    return res.status(502).json({ error: 'Automatic extraction failed. Verify the document type and try again, or enter the item manually.' });
-  }
-});
 
 // Setup Vite in Dev or serve static in Prod
 async function startServer() {

@@ -16,5 +16,3 @@ services:
         sync: false
       - key: SETUP_TOKEN
         generateValue: true
-      - key: GEMINI_MODEL
-        value: gemini-2.5-flash

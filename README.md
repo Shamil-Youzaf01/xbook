@@ -1,15 +1,17 @@
 # Xbook
 
-React and TypeScript invoicing workspace with an Express server for Gemini document extraction.
+React and TypeScript invoicing workspace with private, browser-based Tesseract RC scanning and an Express server for document exports.
 
 ## Run locally
 
 1. Install dependencies with `npm install`.
-2. Create `.env` beside `package.json`, using `.env.example` as a template. Set `GEMINI_API_KEY` for real document extraction. The server loads `.env`, rather than `.env.local`.
+2. Create `.env` beside `package.json`, using `.env.example` as a template. No OCR API key is required. The server loads `.env`, rather than `.env.local`.
 3. Run `npm run dev`.
 4. Open http://localhost:3000.
 
-Without a configured Gemini key, automatic extraction is disabled. Xbook never inserts simulated vehicle data. Review every extracted field before adding it to an invoice.
+RC scanning runs locally in the browser with Tesseract. Worker, WASM, and English recognition data are bundled and served by Xbook; documents are not uploaded for OCR. PNG, JPEG, WebP, and PDFs up to 10 MB are supported. PDFs are rendered locally and limited to 5 pages per scan. OCR fills recognizable labelled fields; missing fields remain blank. Review chassis and engine numbers against the original and enter prices, freight, weights, and HSN codes manually. English OCR may miss regional-language or handwritten text.
+
+`npm run dev` and `npm run build` prepare the local OCR assets automatically. The initial scan downloads these assets from your Xbook host. Browser processing needs sufficient device memory and a clear, upright scan. `npm run test:ocr` checks real image/PDF scanning and that no document upload or third-party OCR request occurs.
 
 ## Workflow
 
@@ -58,7 +60,7 @@ $env:NODE_ENV = "production"
 npm start
 ```
 
-`npm run lint` performs TypeScript checks. The production server serves `dist` and retains the document extraction and PDF export endpoints. Restart the Express server after server-side changes.
+`npm run lint` performs TypeScript checks. The production server serves `dist` and retains the authentication, saved-state, and document export endpoints. Restart the Express server after server-side changes.
 
 ## Free deployment with Render + Neon
 
@@ -68,7 +70,7 @@ Use the repository's `render.yaml` Blueprint to run the full app on Render Free,
 2. Push these changes to your GitHub repository. In https://dashboard.render.com, select **New > Blueprint**, connect the repository, and select its `render.yaml`. Confirm the service plan is **Free**.
 3. When Render asks for `DATABASE_URL`, paste the Neon connection string. No Render database or persistent disk is needed. The Blueprint configures production mode, public binding, port 10000, `/health`, and generates a random `SETUP_TOKEN`.
 4. Wait for the deployment to become healthy. Open `https://YOUR-SERVICE.onrender.com/health`; it should return `{"status":"ok"}`. Then open the main URL. Find `SETUP_TOKEN` under the Render service's **Environment** settings and use it to create your owner account. Keep this token private.
-5. Optionally add `GEMINI_API_KEY` in Render's environment settings for document extraction. The application works without it for manual entry. Never put secrets in GitHub or `render.yaml`.
+5. Scanning requires no API key or paid OCR service. Any old `GEMINI_API_KEY` and `GEMINI_MODEL` variables can be removed from Render. Never put database credentials or other secrets in GitHub or `render.yaml`.
 6. Create a sample invoice, sign out/in, and confirm it remains saved. Check PDF and PPTX downloads. Render Free has limited RAM; if a large export exceeds it, use the browser's **Print / Save PDF** option.
 
 Render Free sleeps after 15 minutes without inbound traffic, and waking takes about a minute. Its local disk is temporary; Neon stores the application data independently. Both providers have free-tier usage limits. See https://render.com/docs/free and https://neon.com/pricing. PDF/PPTX files are generated on demand rather than stored on Render's disk.
@@ -97,8 +99,6 @@ Configure these service variables:
 | `HOST` | `0.0.0.0` |
 | `DATABASE_PATH` | `/app/data/xbook.db` |
 | `SETUP_TOKEN` | A new long random secret used only for first-account setup |
-| `GEMINI_API_KEY` | Your Gemini key, if extraction is required |
-| `GEMINI_MODEL` | `gemini-2.5-flash` |
 
 Attach a Railway volume to the service and mount it at `/app/data`. Do this before creating the owner account; without the volume, SQLite data disappears on redeployment. Generate a public domain and set the health-check path to `/health`. Railway supplies `PORT` automatically.
 

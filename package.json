@@ -14,20 +14,25 @@
     "test:browser": "node --import tsx tests/documents.browser.mjs",
     "test:lists": "node --import tsx tests/lists.browser.mjs",
     "test:database": "node --import tsx --test tests/database.test.ts",
-    "migrate:sqlite": "node --import tsx scripts/migrate-sqlite.ts"
+    "migrate:sqlite": "node --import tsx scripts/migrate-sqlite.ts",
+    "prebuild": "node scripts/prepare-ocr.mjs",
+    "predev": "node scripts/prepare-ocr.mjs",
+    "test:ocr": "node --import tsx --test tests/rcOcrParser.test.ts && node --import tsx tests/ocr.browser.mjs"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
+    "@tesseract.js-data/eng": "^1.0.0",
     "better-sqlite3": "^12.11.1",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "fflate": "^0.8.3",
     "lucide-react": "^0.546.0",
+    "pdfjs-dist": "^5.6.205",
     "pg": "^8.23.1",
     "playwright-core": "^1.64.1",
     "pptxgenjs": "^4.0.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
+    "tesseract.js": "^7.0.0",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

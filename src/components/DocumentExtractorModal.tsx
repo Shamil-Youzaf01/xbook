@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { 
   X, 
   UploadCloud, 
@@ -27,10 +27,12 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
   currentCase,
   onAddExtractedVehicle,
 }) => {
-  if (!isOpen) return null;
 
+  const scanController = useRef<AbortController | null>(null);
+  useEffect(() => () => scanController.current?.abort(), []);
   const [isExtracting, setIsExtracting] = useState(false);
-  const [extractedData, setExtractedData] = useState<any>({ confidence: {} });
+  const [ocrText, setOcrText] = useState('');
+  const [ocrProgress, setOcrProgress] = useState('Preparing OCR...');
   const [extractionError, setExtractionError] = useState('');
   const [itemType, setItemType] = useState<VehicleItem['itemType']>('motorcycle');
 
@@ -50,62 +52,40 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
     .filter(isVehicleItem)
     .some((v) => v.chassisNo.trim().toUpperCase() === chassisNo.trim().toUpperCase());
 
-  // Handle file upload
+  // Scans stay on this device; only staff-confirmed vehicle fields are saved.
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { setExtractionError('Choose a document smaller than 10 MB.'); e.target.value = ''; return; }
-
-    setSourceDocName(file.name);
-    setIsExtracting(true);
-    setExtractionError('');
-
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const base64 = reader.result as string;
-      setDocumentPreviewUrl(base64);
-
-      try {
-        const response = await fetch('/api/extract-document', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            imageBase64: base64,
-            mimeType: file.type || 'image/jpeg',
-            documentType: 'vehicle_document',
-          }),
-        });
-
-        const resJson = await response.json();
-        if (resJson.success && resJson.data) {
-          const d = resJson.data;
-          if (resJson.isSimulated) throw new Error('Automatic extraction is unavailable. Enter the vehicle manually or configure Gemini and retry.');
-          setExtractedData(d);
-          setItemType(['motorcycle', 'scooter', 'car', 'commercial', 'tractor', 'other'].includes(d.itemType) ? d.itemType : 'other');
-          setMake(d.make || 'BAJAJ AUTO LTD');
-          setModelName(d.modelName || 'USED VEHICLE');
-          setMfgYear(d.manufacturingMonthYear || '08-2026');
-          setChassisNo(d.chassisNo || '');
-          setEngineNo(d.engineNo || '');
-          setColour(d.colour || 'BLACK');
-          const engine = splitEngineDetails(d.cc || '', d.engineType || (d.fuelType ? `${d.fuelType} ENGINE` : ''));
-          setCc(engine.cc); setEngineType(engine.engineType);
-          setHsnCode(d.hsnCode || '87113010');
-          setNetWeight(String(d.netWeight ?? 180));
-          setGrossWeight(String(d.grossWeight ?? 180));
-          setUnitRate(String(d.rate ?? d.unitRate ?? 1500));
-          setFreight(String(d.freight ?? 40));
-          setExtractedNote('Automatic extraction completed. Staff verification is still required.');
-        } else {
-          throw new Error(resJson.error || 'The document could not be extracted.');
-        }
-      } catch (err) {
-        setExtractionError(err instanceof Error ? err.message : 'The document could not be extracted.');
-      } finally {
-        setIsExtracting(false);
-      }
-    };
-    reader.readAsDataURL(file);
+    e.target.value = '';
+    if (!file || isExtracting) return;
+    if (file.size > 10 * 1024 * 1024) { setExtractionError('Choose a document smaller than 10 MB.'); return; }
+    if (!/^(image\/(png|jpeg|webp)|application\/pdf)$/.test(file.type) && !/\.(png|jpe?g|webp|pdf)$/i.test(file.name)) { setExtractionError('Choose a PNG, JPEG, WebP image or PDF.'); return; }
+    setSourceDocName(file.name); setIsExtracting(true); setExtractionError('');
+    setOcrText(''); setDocumentPreviewUrl(null); setOcrProgress('Loading Tesseract...');
+    setMake(''); setModelName(''); setMfgYear(''); setChassisNo(''); setEngineNo('');
+    setColour(''); setCc(''); setEngineType(''); setHsnCode(''); setNetWeight('');
+    setGrossWeight(''); setUnitRate(''); setFreight(''); setItemType('other');
+    const controller = new AbortController();
+    scanController.current = controller;
+    try {
+      const source = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(new Error('The file could not be read.')); reader.readAsDataURL(file); });
+      if (controller.signal.aborted) return;
+      setDocumentPreviewUrl(source);
+      const { scanRc } = await import('../utils/browserOcr');
+      const result = await scanRc(file, setOcrProgress, controller.signal);
+      if (controller.signal.aborted) return;
+      setOcrText(result.text);
+      const d = result.fields;
+      setItemType(d.itemType); setMake(d.make); setModelName(d.modelName);
+      setMfgYear(d.manufacturingMonthYear); setChassisNo(d.chassisNo); setEngineNo(d.engineNo);
+      setColour(d.colour);
+      const engine = splitEngineDetails(d.cc, d.fuelType ? `${d.fuelType} ENGINE` : '');
+      setCc(engine.cc); setEngineType(engine.engineType);
+      setExtractedNote('Scanned on your device with Tesseract. Check every field against the original. Missing fields must be entered manually.');
+      if (!result.text.trim()) setExtractionError('No readable text found. Try a sharper, well-lit scan or enter the details manually.');
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setExtractionError(error instanceof Error ? error.message : 'Scanning failed. Try a clearer image or enter the vehicle details manually.');
+    } finally { setIsExtracting(false); }
   };
 
   const handleConfirmVerification = () => {
@@ -138,6 +118,8 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
     onClose();
   };
 
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto">
       <div role="dialog" aria-modal="true" aria-labelledby="extractor-title" className="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-5xl h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
@@ -164,7 +146,8 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
               <span>Upload New RC / Scan</span>
               <input
                 type="file"
-                accept="image/*,application/pdf"
+                accept="image/png,image/jpeg,image/webp,application/pdf"
+                disabled={isExtracting}
                 onChange={handleFileUpload}
                 className="hidden"
               />
@@ -196,7 +179,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
 
             <div className="flex-1 bg-white border border-slate-300 rounded-lg p-2 shadow-inner flex items-center justify-center overflow-hidden min-h-[350px]">
               {documentPreviewUrl ? (
-                documentPreviewUrl.endsWith('.pdf') ? (
+                documentPreviewUrl.startsWith('data:application/pdf') ? (
                   <iframe
                     src={documentPreviewUrl}
                     className="w-full h-full min-h-[400px] border-0"
@@ -217,6 +200,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
               )}
             </div>
 
+            {ocrText && <details className="mt-3 text-xs"><summary>Recognized text</summary><pre className="whitespace-pre-wrap mt-2 select-text">{ocrText}</pre></details>}
             <div className="mt-3 p-2.5 bg-blue-50 border border-blue-200 rounded-lg text-[11px] text-blue-900 flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <span>
@@ -240,8 +224,8 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
             {isExtracting ? (
               <div className="flex-1 flex flex-col items-center justify-center text-slate-500 py-12">
                 <RefreshCw className="w-8 h-8 animate-spin text-blue-600 mb-3" />
-                <p className="text-xs font-semibold">Gemini 3.8 Flash parsing vehicle document...</p>
-                <p className="text-[11px] text-slate-400 mt-1">Reading engine numbers, chassis VIN, and RTO specs</p>
+                <p className="text-xs font-semibold">Scanning with Tesseract on your device...</p>
+                <p className="text-[11px] text-slate-400 mt-1">{ocrProgress}</p>
               </div>
             ) : (
               <div className="space-y-3.5 text-xs">
@@ -439,7 +423,7 @@ export const DocumentExtractorModal: React.FC<DocumentExtractorModalProps> = ({
                   <button
                     type="button"
                     onClick={handleConfirmVerification}
-                    disabled={!documentPreviewUrl || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || !engineNo.trim() || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
+                    disabled={isExtracting || !documentPreviewUrl || isDuplicate || !make.trim() || !modelName.trim() || !chassisNo.trim() || !engineNo.trim() || !hsnCode.trim() || Number(netWeight) < 0 || Number(grossWeight) < Number(netWeight) || Number(unitRate) < 0 || Number(freight) < 0}
                     className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-xs"
                   >
                     <CheckCircle2 className="w-4 h-4" />
