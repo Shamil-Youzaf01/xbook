@@ -54,7 +54,7 @@ function ItemRow({ line, symbol, showEngine, proforma }: { line: InvoiceLine; sy
   const { item, index } = line;
   const vehicle = isVehicleItem(item);
   const name = vehicle ? item.modelName : item.description;
-  const description = proforma && !/^used\b/i.test(name.trimStart()) ? `Used ${name}` : name;
+  const description = proforma && vehicle && !/^used\b/i.test(name.trimStart()) ? `Used ${name}` : name;
   const rate = formatCurrency(item.unitRate, symbol);
   return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
