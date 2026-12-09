@@ -50,14 +50,16 @@ function ColumnHeadings({ currency }: { currency: string }) {
   return <thead><tr><th>SL.NO</th><th colSpan={2}>DESCRIPTION OF GOODS</th><th>FREIGHT<br />{currency}</th><th>RATE / UNIT<br />{currency}</th><th>AMOUNT<br />{currency}</th></tr></thead>;
 }
 
-function ItemRow({ line, symbol, showEngine }: { line: InvoiceLine; symbol: string; showEngine: boolean }) {
+function ItemRow({ line, symbol, showEngine, proforma }: { line: InvoiceLine; symbol: string; showEngine: boolean; proforma: boolean }) {
   const { item, index } = line;
   const vehicle = isVehicleItem(item);
+  const name = vehicle ? item.modelName : item.description;
+  const description = proforma && !/^used\b/i.test(name.trimStart()) ? `Used ${name}` : name;
   const rate = formatCurrency(item.unitRate, symbol);
   return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
     <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'Unit' : 'Units'}</strong><div>HSN Code:<br />{item.hsnCode}</div></td>
-    <td className="reference-description">{vehicle ? <><strong>{item.modelName}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{item.description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
+    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
   </tr>;
 }
@@ -133,12 +135,12 @@ export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) 
     <div className="reference-invoice invoice-measure no-print" style={style} ref={probe} aria-hidden="true"><div className="invoice-sheet">
       <div data-measure-first><Letterhead invoice={invoice} settings={settings} /><InvoiceDetails invoice={invoice} /></div>
       <div data-measure-continuation><Letterhead invoice={invoice} settings={settings} /></div>
-      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} />)}</tbody></table>
+      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} proforma={invoice.stage === 'PROFORMA'} />)}</tbody></table>
       <Summary invoice={invoice} company={company} /><PageFooter page={1} total={1} settings={settings} />
     </div></div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>{pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`Invoice page ${index + 1} of ${pages.length}`}>
         <div className="invoice-page-main">{invoiceReadiness(invoice).length > 0 && <div className="draft-watermark">DRAFT - FOR REVIEW</div>}<Letterhead invoice={invoice} settings={settings} />{index === 0 && <InvoiceDetails invoice={invoice} />}
-          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} />)}</tbody></table>
+          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} proforma={invoice.stage === 'PROFORMA'} />)}</tbody></table>
           {page.summary && <Summary invoice={invoice} company={company} />}
         </div><PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}</div>
