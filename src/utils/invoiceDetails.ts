@@ -19,7 +19,6 @@ export function invoiceDetailRows(invoice: ExportCase) {
       { id: 'bl', label: 'BL NO / DATE', value: [shipping.blNo, shipping.blDate].filter(Boolean).join(' / ') },
       { id: 'vessel', label: 'VESSEL NAME / VOYAGE', value: [shipping.vesselName, shipping.voyageNo].filter(Boolean).join(' / ') },
       { id: 'container', label: 'CONTAINER NO / SEAL', value: [shipping.containerNo, shipping.sealNo].filter(Boolean).join(' / ') },
-      { id: 'shippingBill', label: 'SHIPPING BILL / DATE', value: [shipping.shippingBillNo, shipping.shippingBillDate].filter(Boolean).join(' / ') },
       ...(invoice.stage === 'FINAL' ? [{ id: 'shipmentDate', label: 'SHIPMENT DATE', value: shipping.shipmentDate || '' }] : []),
     ] : []),
   ];
