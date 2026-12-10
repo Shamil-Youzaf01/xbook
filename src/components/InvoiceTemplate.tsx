@@ -135,12 +135,12 @@ export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) 
     <div className="reference-invoice invoice-measure no-print" style={style} ref={probe} aria-hidden="true"><div className="invoice-sheet">
       <div data-measure-first><Letterhead invoice={invoice} settings={settings} /><InvoiceDetails invoice={invoice} /></div>
       <div data-measure-continuation><Letterhead invoice={invoice} settings={settings} /></div>
-      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
+      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
       <Summary invoice={invoice} company={company} /><PageFooter page={1} total={1} settings={settings} />
     </div></div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>{pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`Invoice page ${index + 1} of ${pages.length}`}>
         <div className="invoice-page-main">{invoiceReadiness(invoice).length > 0 && <div className="draft-watermark">DRAFT - FOR REVIEW</div>}<Letterhead invoice={invoice} settings={settings} />{index === 0 && <InvoiceDetails invoice={invoice} />}
-          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
+          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
           {page.summary && <Summary invoice={invoice} company={company} />}
         </div><PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}</div>
