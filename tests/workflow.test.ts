@@ -1,3 +1,5 @@
+import { refreshCatalogCodes } from '../src/utils/catalogCodes';
+import { INITIAL_CATALOG } from '../src/data/defaultCatalog';
 import { parseCatalogCsv } from '../src/utils/catalogCsv';
 import test from 'node:test';
 import { calculateCaseSummary, calculateItemWeights } from '../src/utils/calculations';
@@ -167,4 +169,24 @@ test('stage snapshots preserve both codes independently for vehicles and spares'
   final.items[0].hsCode = 'changed';
   assert.equal(original.items[0].hsCode, '001234');
   assert.equal(customs.items[0].hsCode, '001234');
+});
+
+
+test('refresh catalog codes preserves shipment details and leaves unmatched lines unchanged', () => {
+  const product = { ...INITIAL_CATALOG[0], hsCode: '001234', hsnCode: '00876543' };
+  const line = { ...proforma().items[0], catalogId: product.id, hsCode: 'old', hsnCode: 'old' };
+  const [updated] = refreshCatalogCodes([line], [product]);
+  assert.equal(updated.hsCode, '001234');
+  assert.equal(updated.hsnCode, '00876543');
+  assert.deepEqual({ ...updated, catalogId: undefined, hsCode: undefined, hsnCode: undefined, fieldSources: undefined, missingFields: undefined }, { ...line, catalogId: undefined, hsCode: undefined, hsnCode: undefined, fieldSources: undefined, missingFields: undefined });
+  assert.equal(line.hsCode, 'old');
+  assert.equal(refreshCatalogCodes([line], [])[0], line);
+  assert.equal(refreshCatalogCodes([line], [{ ...product, hsCode: 'old', hsnCode: 'old' }])[0], line);
+});
+
+test('legacy spare matches work and ambiguous products remain unchanged', () => {
+  const line = { id: 'part', itemType: 'spare' as const, description: 'Seat', hsnCode: '', units: 1, boxCount: 1, netWeight: 1, grossWeight: 1, unitRate: 1, freight: 0, amount: 1 };
+  const product = { ...INITIAL_CATALOG[0], id: 'saved-seat', itemType: 'spare' as const, name: ' seat ', hsCode: '123', hsnCode: '456' };
+  assert.equal(refreshCatalogCodes([line], [product])[0].hsCode, '123');
+  assert.equal(refreshCatalogCodes([line], [product, { ...product, id: 'duplicate' }])[0], line);
 });

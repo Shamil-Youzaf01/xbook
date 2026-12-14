@@ -179,6 +179,7 @@ export default function App() {
     const base = {
       id: crypto.randomUUID(),
       units: 1,
+      catalogId: item.id,
       hsCode: item.hsCode || "",
       hsnCode: item.hsnCode,
       netWeight: item.defaultNetWeight,

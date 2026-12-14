@@ -1,3 +1,4 @@
+import { refreshCatalogCodes } from '../utils/catalogCodes';
 import { validateEngineNumber, normalizeEngineType } from '../utils/engineValidation';
 import { useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2, Package, Plus, X } from 'lucide-react';
@@ -31,6 +32,8 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
     }
     lineCount.current = currentCase.items.length;
   }, [currentCase.items.length]);
+  const refreshedCodes = refreshCatalogCodes(currentCase.items, catalog);
+  const changedCodes = refreshedCodes.filter((item, index) => item !== currentCase.items[index]).length;
   const summary = calculateCaseSummary(currentCase);
   const money = (value: number) => formatCurrency(value, currentCase.currencySymbol);
   const duplicates = checkDuplicates(currentCase.items.filter(isVehicleItem).map(v => ({ id: v.id, chassisNo: v.chassisNo, engineNo: v.engineNo })));
@@ -53,6 +56,7 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
   return <div className="page-content">
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
     {locked && <div role="status" className="info-panel mb-5 lock-panel"><span><strong>Issued document set.</strong> Start a corrected draft to make changes while keeping earlier versions intact.</span><button type="button" className="secondary-button" onClick={onUnlock}>Create corrected draft</button></div>}
+    {!locked && changedCodes > 0 && <div className="info-panel mb-5 lock-panel"><span>Saved items have different HS / HSN codes for {changedCodes} invoice line{changedCodes === 1 ? '' : 's'}. Update this invoice to use those codes.</span><button type="button" className="secondary-button" onClick={() => onUpdateItems(refreshedCodes)}>Update codes from saved items</button></div>}
     {(duplicates.duplicateChassis || duplicates.duplicateEngine) && <p role="alert" className="info-panel mb-5">{duplicates.message} Review the chassis and engine numbers before printing.</p>}
     {!locked && selected.length > 0 && <div className="bulk-edit-bar"><strong>{selected.length} lines selected</strong><FormField label="Apply unit rate" type="number" min={0} value={bulkRate} onChange={setBulkRate} /><FormField label="Apply line freight" type="number" min={0} value={bulkFreight} onChange={setBulkFreight} /><button className="secondary-button" type="button" disabled={(!bulkRate && !bulkFreight) || [bulkRate, bulkFreight].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0))} onClick={() => { const patch = { ...(bulkRate !== '' ? { unitRate: Number(bulkRate) } : {}), ...(bulkFreight !== '' ? { freight: Number(bulkFreight) } : {}) }; onUpdateItems(currentCase.items.map(item => selected.includes(item.id) ? { ...item, ...patch, amount: item.units * (patch.unitRate ?? item.unitRate), missingFields: item.missingFields?.filter(field => !(field in patch)) } : item)); setSelected([]); setBulkRate(''); setBulkFreight(''); }}>Apply to {selected.length} lines</button><button className="text-button" onClick={() => setSelected([])}>Cancel</button><p className="muted">Only the selected fields change; saved product defaults stay the same.</p></div>}
     <div className="surface"><div className="table-toolbar"><h2 className="font-semibold text-sm">Invoice line items</h2><span className="muted">{locked ? 'Read-only after Customs documents are created' : 'Changes are saved to this invoice'}</span></div><div className="overflow-x-auto"><table className="data-table entry-table"><thead><tr><th>Product / shipment details</th><th>Quantity / boxes</th><th>Weight per unit (kg)<span className="weight-column-hint">Net / gross</span></th><th>Unit rate</th><th>Freight</th><th>Amount</th>{!locked && <th className="line-actions-heading"><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{currentCase.items.map((item, index) => <tr key={item.id}>

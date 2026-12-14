@@ -4,6 +4,7 @@ export type ItemType = 'motorcycle' | 'scooter' | 'car' | 'commercial' | 'tracto
 
 export interface BaseItem {
   id: string;
+  catalogId?: string;
   itemType: ItemType;
   hsCode?: string; // Export / destination HS code, independent of Indian HSN
   hsnCode: string;
