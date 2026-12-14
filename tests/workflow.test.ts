@@ -1,3 +1,4 @@
+import { parseCatalogCsv } from '../src/utils/catalogCsv';
 import test from 'node:test';
 import { calculateCaseSummary, calculateItemWeights } from '../src/utils/calculations';
 import { invoiceRegisterEntries } from '../src/utils/invoiceRegister';
@@ -140,4 +141,30 @@ test('catalog CSV accepts quoted names, colours, and spares without makes', asyn
   assert.throws(() => parseCatalogCsv('name,itemType,hsnCode,defaultRate\nSeat,spare,001,-2'), /Row 2.*non-negative/);
   assert.throws(() => parseCatalogCsv('name,itemType,hsnCode\nBike,motorcycle,001'), /vehicle make/);
   assert.throws(() => parseCatalogCsv('name,itemType,hsnCode\n"broken'), /Unclosed/);
+});
+
+
+test('catalog codes remain optional and preserve separate HS and Indian HSN strings', () => {
+  const items = parseCatalogCsv('name,itemType,hsCode,hsnCode\nSeat,spare,001234,00871130\nRack,spare,,');
+  assert.equal(items[0].hsCode, '001234');
+  assert.equal(items[0].hsnCode, '00871130');
+  assert.equal(items[1].hsCode, '');
+  assert.equal(items[1].hsnCode, '');
+});
+
+test('stage snapshots preserve both codes independently for vehicles and spares', () => {
+  const original = proforma();
+  original.items = original.items.map(item => ({ ...item, hsCode: '001234', hsnCode: '00871130' }));
+  const customs = createStageSnapshot(original, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped });
+  const final = createStageSnapshot(customs, { commercialInvoiceDate: '11-11-2026', lcDetails: lc, shippingDetails: shipped });
+  for (const invoice of [original, customs, final]) {
+    assert.ok(invoice.items.length);
+    for (const item of invoice.items) {
+      assert.equal(item.hsCode, '001234');
+      assert.equal(item.hsnCode, '00871130');
+    }
+  }
+  final.items[0].hsCode = 'changed';
+  assert.equal(original.items[0].hsCode, '001234');
+  assert.equal(customs.items[0].hsCode, '001234');
 });

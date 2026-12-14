@@ -179,6 +179,7 @@ export default function App() {
     const base = {
       id: crypto.randomUUID(),
       units: 1,
+      hsCode: item.hsCode || "",
       hsnCode: item.hsnCode,
       netWeight: item.defaultNetWeight,
       grossWeight: item.defaultGrossWeight,
@@ -612,14 +613,14 @@ export default function App() {
               className="standalone-input"
               autoFocus
               aria-label="Search saved items"
-              placeholder="Search item name, make, or HSN…"
+              placeholder="Search item name, make, HS, or HSN…"
               value={itemSearch}
               onChange={(e) => setItemSearch(e.target.value)}
             />
             <div className="catalog-picker">
               {catalog
                 .filter((item) =>
-                  `${item.name} ${item.make} ${item.hsnCode}`
+                  `${item.name} ${item.make} ${item.hsnCode} ${item.hsCode || ""}`
                     .toLowerCase()
                     .includes(itemSearch.toLowerCase()),
                 )

@@ -5,6 +5,7 @@ export type ItemType = 'motorcycle' | 'scooter' | 'car' | 'commercial' | 'tracto
 export interface BaseItem {
   id: string;
   itemType: ItemType;
+  hsCode?: string; // Export / destination HS code, independent of Indian HSN
   hsnCode: string;
   netWeight: number; // KG per vehicle, or per piece for spares
   grossWeight: number; // KG per vehicle, or per piece for spares
@@ -58,6 +59,7 @@ export interface CatalogItem {
   name: string; // e.g. "USED JAWA 42 BOBBER" or "LCB FORT KNOX TOP BOX"
   cc?: string; // e.g. "334"; legacy values may include CC and engine type
   engineType?: string;
+  hsCode?: string; // Export / destination HS code, independent of Indian HSN
   hsnCode: string;
   defaultNetWeight: number;
   defaultGrossWeight: number;

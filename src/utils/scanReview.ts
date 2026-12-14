@@ -10,7 +10,7 @@ export function scanGroup(pages: ScanPage[], sourceName: string): ScanGroup {
   return {
     id: crypto.randomUUID(), pages: pages.map(page => page.number),
     vehicle: {
-      id: crypto.randomUUID(), itemType: fields.itemType, hsnCode: '', make: fields.make, modelName: fields.modelName,
+      id: crypto.randomUUID(), itemType: fields.itemType, hsCode: '', hsnCode: '', make: fields.make, modelName: fields.modelName,
       chassisNo: fields.chassisNo, engineNo: fields.engineNo, manufacturingMonthYear: fields.manufacturingMonthYear,
       colour: fields.colour, cc: fields.cc, engineType: fields.engineType, tempRegNo: fields.tempRegNo,
       units: 1, netWeight: Number(fields.netWeight) || 0, grossWeight: Number(fields.grossWeight) || 0,
@@ -48,7 +48,7 @@ export function applyCatalog(group: ScanGroup, item: CatalogItem): ScanGroup {
     if (!vehicle[key as keyof VehicleItem] && value) { Object.assign(vehicle, { [key]: value }); vehicle.fieldSources = { ...vehicle.fieldSources, [key]: 'catalog' }; }
   }
   if (vehicle.itemType === 'other' && item.itemType !== 'spare') vehicle.itemType = item.itemType;
-  const values = { hsnCode: item.hsnCode, unitRate: item.defaultRate, freight: item.defaultFreight, netWeight: item.defaultNetWeight, grossWeight: item.defaultGrossWeight };
+  const values = { hsCode: item.hsCode || '', hsnCode: item.hsnCode, unitRate: item.defaultRate, freight: item.defaultFreight, netWeight: item.defaultNetWeight, grossWeight: item.defaultGrossWeight };
   for (const [key, value] of Object.entries(values)) {
     if (['netWeight', 'grossWeight'].includes(key) && !vehicle.missingFields?.includes(key)) continue;
     Object.assign(vehicle, { [key]: value });

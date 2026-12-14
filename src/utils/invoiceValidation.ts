@@ -19,7 +19,6 @@ export function validateLineItems(items: ExportItem[]) {
   if (duplicates.message) errors.push(duplicates.message);
   items.forEach((item, index) => {
     const label = `Item ${index + 1}`;
-    if (!item.hsnCode.trim()) errors.push(`${label}: HSN code is required.`);
     if (!Number.isFinite(item.units) || item.units <= 0) errors.push(`${label}: quantity must be greater than zero.`);
     if (![item.unitRate, item.freight, item.netWeight, item.grossWeight].every(value => Number.isFinite(value) && value >= 0)) errors.push(`${label}: rates, freight, and weights cannot be negative.`);
     if (item.grossWeight < item.netWeight) errors.push(`${label}: gross weight cannot be lower than net weight.`);

@@ -13,7 +13,7 @@ export function invoiceReadiness(invoice: ExportCase) {
     if (!parseDocumentDate(invoice.shippingDetails.blDate || '') || !parseDocumentDate(invoice.shippingDetails.shipmentDate || '')) issues.push('Complete the bill of lading and shipment dates.');
   }
   invoice.items.forEach((item, index) => {
-    if (item.missingFields?.length) issues.push(`Item ${index + 1}: enter ${item.missingFields.map(field => ({ unitRate: 'unit rate', netWeight: 'net weight', grossWeight: 'gross weight', hsnCode: 'HSN code' }[field] || field)).join(', ')}.`);
+    if (item.missingFields?.filter(field => !['hsCode', 'hsnCode'].includes(field)).length) issues.push(`Item ${index + 1}: enter ${item.missingFields.filter(field => !['hsCode', 'hsnCode'].includes(field)).map(field => ({ unitRate: 'unit rate', netWeight: 'net weight', grossWeight: 'gross weight', hsnCode: 'HSN code' }[field] || field)).join(', ')}.`);
     if (isVehicleItem(item) && item.isVerified === false) issues.push(`Item ${index + 1}: verify chassis and engine numbers against the RC.`);
   });
   return [...new Set(issues)];

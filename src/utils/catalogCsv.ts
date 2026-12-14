@@ -1,7 +1,7 @@
 import { CatalogItem, ItemType } from '../types/exportTypes';
 import { splitEngineDetails } from './engineDetails';
 
-export const CATALOG_CSV_TEMPLATE = 'name,itemType,make,hsnCode,cc,engineType,colours,defaultNetWeight,defaultGrossWeight,defaultRate,defaultFreight,defaultMfgYear\r\n"Classic 350",motorcycle,"Royal Enfield",87113010,349.34,Petrol,"Black|Red|Grey",195,195,2450,45,06-2026\r\n"Touring seat",spare,,87141090,,,,3.5,4.2,48,5,\r\n';
+export const CATALOG_CSV_TEMPLATE = 'name,itemType,make,hsnCode,hsCode,cc,engineType,colours,defaultNetWeight,defaultGrossWeight,defaultRate,defaultFreight,defaultMfgYear\r\n"Classic 350",motorcycle,"Royal Enfield",87113010,,349.34,Petrol,"Black|Red|Grey",195,195,2450,45,06-2026\r\n"Touring seat",spare,,87141090,,,,,3.5,4.2,48,5,\r\n';
 
 export function parseCatalogCsv(source: string): CatalogItem[] {
   const rows: string[][] = []; let row: string[] = [], cell = '', quoted = false;
@@ -17,7 +17,7 @@ export function parseCatalogCsv(source: string): CatalogItem[] {
   if (quoted) throw new Error('Unclosed quoted field in CSV.');
   row.push(cell.trim()); if (row.some(Boolean)) rows.push(row);
   const headers = rows.shift()?.map(h => h.toLowerCase()) || [];
-  for (const required of ['name', 'itemtype', 'hsncode']) if (!headers.includes(required)) throw new Error(`Missing column: ${required}. Download the template for the expected columns.`);
+  for (const required of ['name', 'itemtype']) if (!headers.includes(required)) throw new Error(`Missing column: ${required}. Download the template for the expected columns.`);
   if (!rows.length) throw new Error('The CSV contains no items.');
   if (rows.length > 5000) throw new Error('Import up to 5,000 items at a time.');
   return rows.map((values, index) => {
@@ -26,12 +26,12 @@ export function parseCatalogCsv(source: string): CatalogItem[] {
     if (values.length > headers.length) fail('Too many fields. Put names containing commas in double quotes.');
     const itemType = get('itemType').toLowerCase() as ItemType;
     if (!['motorcycle', 'scooter', 'car', 'commercial', 'tractor', 'spare', 'other'].includes(itemType)) fail('Invalid itemType.');
-    if (!get('name') || !get('hsnCode') || (itemType !== 'spare' && !get('make'))) fail('Name, HSN, and vehicle make are required.');
+    if (!get('name') || (itemType !== 'spare' && !get('make'))) fail('Name and vehicle make are required.');
     const number = (key: string) => { const raw = get(key); const result = raw ? Number(raw) : 0; if (!Number.isFinite(result) || result < 0) fail(`${key} must be a non-negative number.`); return result; };
     const engine = splitEngineDetails(get('cc'), get('engineType'));
     if (engine.engineType && !/^(PETROL|DIESEL)( ENGINE)?$/.test(engine.engineType)) fail('Engine type must be Petrol or Diesel.');
     const colours = [...new Set(get('colours').split('|').map(c => c.trim()).filter(Boolean))];
-    return { id: crypto.randomUUID(), name: get('name'), itemType, make: itemType === 'spare' ? '' : get('make'), hsnCode: get('hsnCode'), ...engine,
+    return { id: crypto.randomUUID(), name: get('name'), itemType, make: itemType === 'spare' ? '' : get('make'), hsCode: get('hsCode'), hsnCode: get('hsnCode'), ...engine,
       engineType: engine.engineType ? (/DIESEL/.test(engine.engineType) ? 'DIESEL ENGINE' : 'PETROL ENGINE') : '', colours, defaultColour: colours[0] || '',
       defaultNetWeight: number('defaultNetWeight'), defaultGrossWeight: number('defaultGrossWeight'), defaultRate: number('defaultRate'), defaultFreight: number('defaultFreight'), defaultMfgYear: get('defaultMfgYear') };
   });
