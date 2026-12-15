@@ -40,7 +40,7 @@ The mobile scanner has Review and Source tabs, PDF paging/zoom, and fixed save a
 
 Document sets follow this workflow. Each new stage is saved as a separate snapshot linked to its earlier stage:
 
-1. **Proforma:** A document titled **PROFORMA INVOICE**, plus an automatically generated individual **Letter of Undertaking** for each vehicle line. Undertakings use the proforma date and vehicle identity; spare parts do not generate vehicle contracts.
+1. **Proforma:** A document titled **PROFORMA INVOICE**, plus one combined **Letters of Undertaking** document when the invoice contains vehicles. Each vehicle starts on a new page and uses the proforma date and its own identity. Spare parts have no undertaking.
 2. **Customs:** After proforma approval and LC receipt, use **Create customs documents** and enter the LC number/date. This creates a **COMMERCIAL INVOICE & PACKAGING LIST**, with vessel, container, and BL details left blank. The proforma remains saved.
 3. **Final:** After customs clearance and shipment, use **Create final documents** and enter the vessel, container, BL number/date, and shipment date. This creates the complete **COMMERCIAL INVOICE & PACKAGING LIST**, **NOC**, and **Beneficiary Certificate**. The earlier customs and proforma copies remain saved.
 

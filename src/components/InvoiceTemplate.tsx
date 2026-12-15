@@ -82,7 +82,7 @@ function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyIn
 }
 
 export function PageFooter({ page, total, settings, showPageNumber = true }: { page: number; total: number; settings: AppSettings; showPageNumber?: boolean }) {
-  return <footer className="reference-page-footer">{showPageNumber && <div><span>{page < total ? 'Continued on next page…' : ''}</span><span>Page {page} of {total}</span></div>}{settings.footerImage ? <div className="uploaded-document-footer"><img src={settings.footerImage.dataUrl} alt="Company footer" /></div> : <div className="reference-blue-strip" />}</footer>;
+  return <footer className="reference-page-footer">{showPageNumber && <div className="reference-page-number"><span>{page < total ? 'Continued on next page…' : ''}</span><span>Page {page} of {total}</span></div>}{settings.footerImage ? <div className="uploaded-document-footer"><img src={settings.footerImage.dataUrl} alt="Company footer" /></div> : <div className="reference-blue-strip" />}</footer>;
 }
 
 export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) {

@@ -8,7 +8,9 @@ import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
 
 export type SupportingKind = 'lou' | 'noc' | 'beneficiary';
 type Props = { id: string; kind: SupportingKind; invoice: ExportCase; vehicle?: VehicleItem; settings: AppSettings; company: CompanyInfo; onReady: (id: string, ready: boolean) => void };
-const LUT_DECLARATION = 'That I have taken necessary actions to de-register the vehicle and necessary documents have already been submitted to the authorities in the country of export. As the process takes more than 1-2months and issuance of de-registration Certificates, I/we take the full responsibility at the clearance of the destination country for not meeting the legal requirement ( de registration as per the requirement in the gazette- No. 1804/17 - WEDNESDAY, APRIL 03, 2013) at the importing country and request Bureau Veritas to proceed with temporary Registration document for issuing the pre-shipment inspection certificate accordingly.';
+const LUT_REFERENCE = 'No. 1804/17 - WEDNESDAY, APRIL 03, 2013';
+const LUT_DECLARATION = 'That I have taken necessary actions to de-register the vehicle and necessary documents have already been submitted to the authorities in the country of export. As the process takes more than 1-2months and issuance of de-registration Certificates, I/we take the full responsibility at the clearance of the destination country for not meeting the legal requirement ( de registration as per the requirement in the gazette- ';
+const LUT_DECLARATION_END = ') at the importing country and request Bureau Veritas to proceed with temporary Registration document for issuing the pre-shipment inspection certificate accordingly.';
 
 export function SupportingDocument({ id, kind, invoice, vehicle, settings, company, onReady }: Props) {
   const probe = useRef<HTMLDivElement>(null);
@@ -27,7 +29,7 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
       result.push(<p key="chassis" className="lut-chassis"><strong>CHASSIS NUMBER: {vehicle.chassisNo || '________________'}</strong></p>);
       result.push(<dl key="vehicle" className="lut-vehicle-facts"><div><dt>Date/Month/Year of Manufacture in the PSIC</dt><dd>As per the COC / Registration document / PPSR : <strong>{vehicle.manufacturingMonthYear || '—'}</strong></dd></div><div><dt>Engine / Motor Capacity</dt><dd>As per COC / Registration document / Specification : <strong>{cc ? `${cc} CC` : '—'}</strong></dd></div></dl>);
       result.push(<h3 key="declare" className="lut-declare">I further declare:</h3>);
-      result.push(<p key="lut-declaration" className="lut-declaration">{LUT_DECLARATION}</p>);
+      result.push(<p key="lut-declaration" className="lut-declaration">{LUT_DECLARATION}<strong>{LUT_REFERENCE}</strong>{LUT_DECLARATION_END}</p>);
     } else if (kind === 'noc') {
       const vehicles = vehicle ? [vehicle] : invoice.items.filter(isVehicleItem);
       const buyer = invoice.parties.buyer.name ? invoice.parties.buyer : invoice.parties.consignee;

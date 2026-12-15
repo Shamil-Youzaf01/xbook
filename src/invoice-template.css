@@ -80,7 +80,7 @@
 .reference-signature-image { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .reference-signature-space { height: 12mm; }
 .reference-page-footer { flex-shrink: 0; padding-top: 2mm; font-size: 8pt; }
-.reference-page-footer > div:first-child { display: flex; justify-content: space-between; gap: 3mm; padding-bottom: 1mm; }
+.reference-page-number { display: flex; justify-content: space-between; gap: 3mm; padding-bottom: 1mm; }
 .reference-blue-strip { height: 10mm; background: linear-gradient(125deg, #cceafa 70%, #9ccce8 70%, #9ccce8 80%, #79b3db 80%, #79b3db 88%, #306eb6 88%); }
 .uploaded-document-header { width: 100%; height: 40mm; }
 .uploaded-document-footer { width: 100%; height: 10mm; }
@@ -156,6 +156,7 @@
   .reference-invoice { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .invoice-sheet { page: invoice; width: 210mm; height: 297mm; margin: 0; border: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .invoice-sheet:last-child { break-after: auto; page-break-after: auto; }
+  .lut-bundle > .supporting-document + .supporting-document { break-before: page; }
   .reference-goods-table tr, .reference-summary, .reference-bank-declaration { break-inside: avoid; }
   .reference-goods-table thead { display: table-header-group; }
   .invoice-letterhead, .reference-blue-strip, .reference-continuation-strip { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
