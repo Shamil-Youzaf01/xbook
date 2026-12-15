@@ -61,12 +61,6 @@ try {
   assert.equal(await page.locator('.consignee-table tbody tr').count(), originalCount + 1);
   log('Consignee create, edit, buyer search, result count, and empty-state reset work');
   await nav('Invoices');
-  assert.equal(await button('Duplicate').count(), 0);
-  await moreButton(invoiceRows().first()).click();
-  await actionsMenu().getByRole('button', { name: 'Duplicate', exact: true }).click();
-  await page.getByRole('heading', { name: /^Invoice /, level: 1 }).waitFor();
-  await nav('Invoices');
-
   for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const row = invoiceRows().first();
@@ -76,7 +70,7 @@ try {
     await more.click();
     const menu = actionsMenu();
     await menu.waitFor();
-    assert.equal(await menu.getByRole('button').count(), 2);
+    assert.deepEqual(await menu.getByRole('button').allTextContents(), ['Delete']);
     const bounds = await menu.boundingBox();
     assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width);
     assert.deepEqual(await row.locator('.invoice-list-amount').boundingBox(), amount);

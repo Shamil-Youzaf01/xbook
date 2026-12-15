@@ -155,15 +155,29 @@ export default function App() {
     if (!currentCase || itemsLocked) return;
     updateInvoice({ ...currentCase, items }, "Invoice items updated");
   }
-  function unlockItems() {
-    if (!currentCase || !confirmNavigation()) return;
+  function createCorrectedDraft(source: ExportCase) {
+    if (source.stage === "PROFORMA" || !confirmNavigation()) return;
     const id = crypto.randomUUID();
-    const correction: ExportCase = { ...structuredClone(currentCase), ...nextInvoiceNumbers(cases, settings.invoicePrefix), id, workflowId: id, sourceInvoiceId: currentCase.id,
-      caseTitle: `Correction of ${currentCase.proformaNo}`, stage: 'PROFORMA', proformaDate: localDate(), commercialInvoiceDate: localDate(),
-      lcDetails: { lcNo: '', lcDate: '' }, shippingDetails: { vesselName: '', containerNo: '', blNo: '' },
-      items: currentCase.items.map(item => ({ ...item, id: crypto.randomUUID() })), auditLog: [], lastModified: new Date().toISOString() };
-    setCases(previous => [correction, ...previous]); go('invoices', id);
-    toast.info('Corrected draft created. Earlier document sets are unchanged.');
+    const date = localDate();
+    const correction: ExportCase = {
+      ...structuredClone(source),
+      ...nextInvoiceNumbers(cases, settings.invoicePrefix),
+      id,
+      workflowId: id,
+      sourceInvoiceId: source.id,
+      caseTitle: `Correction of ${source.proformaNo}`,
+      stage: "PROFORMA",
+      proformaDate: date,
+      commercialInvoiceDate: date,
+      lcDetails: { lcNo: "", lcDate: "" },
+      shippingDetails: { vesselName: "", containerNo: "", blNo: "" },
+      items: source.items.map(item => ({ ...item, id: crypto.randomUUID() })),
+      auditLog: [],
+      lastModified: new Date().toISOString(),
+    };
+    setCases(previous => [correction, ...previous]);
+    go("invoices", id);
+    toast.info("Corrected draft created.");
   }
   function openInvoice(id: string, tab: InvoiceTab = 'items') {
     if (!confirmNavigation()) return;
@@ -397,33 +411,7 @@ export default function App() {
                   setCases(previous => previous.filter(c => (c.workflowId || c.id) !== workflowId));
                   toast.success("Invoice workflow deleted.");
                 }}
-                onClone={(id) => {
-                  const original = cases.find((c) => c.id === id);
-                  if (!original) return;
-                  const clone: ExportCase = {
-                    ...structuredClone(original),
-                    ...nextInvoiceNumbers(cases, settings.invoicePrefix),
-                    id: crypto.randomUUID(),
-                    workflowId: undefined,
-                    sourceInvoiceId: undefined,
-                    lcDetails: { lcNo: "", lcDate: "" },
-                    caseTitle: `Copy of ${original.caseTitle}`,
-                    stage: "PROFORMA",
-                    proformaDate: localDate(),
-                    commercialInvoiceDate: localDate(),
-                    shippingDetails: {
-                      vesselName: "",
-                      containerNo: "",
-                      blNo: "",
-                    },
-                    items: original.items.map(item => ({ ...item, id: crypto.randomUUID(), ...(item.itemType !== 'spare' ? { chassisNo: '', engineNo: '', colour: '', tempRegNo: '', isVerified: false, sourceName: undefined, sourcePages: undefined } : {}) })),
-                    auditLog: [],
-                    lastModified: new Date().toISOString(),
-                  };
-                  setCases((prev) => [clone, ...prev]);
-                  openInvoice(clone.id);
-                  toast.success("Proforma duplicated as a new workflow.");
-                }}
+                onCorrect={createCorrectedDraft}
               />
             ) : (
               <div className="invoice-workflow">
@@ -445,16 +433,11 @@ export default function App() {
                           onClick={() => { if (document && !active) openInvoice(document.id); }}>{label}</button>;
                       })}
                     </nav>
-                    {(itemsLocked || (currentCase.stage !== "FINAL" && !nextDocument)) && (
+                    {currentCase.stage !== "FINAL" && !nextDocument && (
                       <div className="invoice-stage-actions">
-                        {itemsLocked && (
-                          <button type="button" className="secondary-button" onClick={unlockItems}>Create corrected draft</button>
-                        )}
-                        {currentCase.stage !== "FINAL" && !nextDocument && (
-                          <button type="button" className="primary-button" onClick={() => setCreatingStage(true)}>
-                            Create {nextStage === "CUSTOMS" ? "customs" : "final"} documents
-                          </button>
-                        )}
+                        <button type="button" className="primary-button" onClick={() => setCreatingStage(true)}>
+                          Create {nextStage === "CUSTOMS" ? "customs" : "final"} documents
+                        </button>
                       </div>
                     )}
                   </div>

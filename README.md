@@ -24,11 +24,11 @@ An internet connection is needed to open and save cloud records. The service wor
 3. Verify the RC identity fields against the source preview. Select a saved product to fill HSN, rate and freight; RC identifiers and recognized weights are preserved. Financial values are never guessed from an RC.
 4. **Save draft(s)** at any time, even if identifiers, HSN, prices or weights are missing. Missing values have explicit draft metadata instead of being treated as confirmed zero values. You can finish the line items later.
 5. Resolve the readiness checklist before downloading a document pack or creating the next stage. Incomplete previews carry a draft watermark. New scanned and catalogue vehicles require identity confirmation in review/edit before they are ready.
-6. Select invoice lines to apply a common unit rate or line freight. Repeating a shipment clears its unique vehicle identifiers. A corrected draft starts a separate workflow, keeping previous document sets intact.
+6. Select invoice lines to apply a common unit rate or line freight. To revise an issued invoice, select **Create corrected draft** from its three-dot menu in the invoice register.
 
 The mobile scanner has Review and Source tabs, PDF paging/zoom, and fixed save actions. The invoice register shows attention/complete filters and the next missing detail. Cloud status distinguishes pending saves, successful synchronization, failures and unsaved invoice-detail forms.
 
-`npm run test:workspace` checks failed-save recovery, serialized edits, draft readiness, repeat shipments, inline customer creation, mobile layout and the offline cache. Build before running browser checks. `npm run test:ocr` exercises real local OCR for images/PDFs and multi-vehicle review.
+`npm run test:workspace` checks failed-save recovery, serialized edits, draft readiness, corrected drafts, inline customer creation, mobile layout and the offline cache. Build before running browser checks. `npm run test:ocr` exercises real local OCR for images/PDFs and multi-vehicle review.
 
 ## Workflow
 

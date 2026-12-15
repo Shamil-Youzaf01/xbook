@@ -7,14 +7,14 @@ import { FormField } from './FormField';
 import { Pagination } from './ui/Pagination';
 import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal } from 'lucide-react';
+import { Plus, FileText, ArrowUpRight, FilePenLine, Trash2, MoreHorizontal } from 'lucide-react';
 import { ExportCase } from '../types/exportTypes';
 import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
 import { invoiceRegisterEntries } from '../utils/invoiceRegister';
 
-export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete }: {
+export function CasesListView({ cases, onSelectCase, onCreate, onCorrect, onDelete }: {
   cases: ExportCase[]; onSelectCase: (id: string) => void; onCreate: () => void;
-  onClone: (id: string) => void; onDelete: (id: string) => void;
+  onCorrect: (source: ExportCase) => void; onDelete: (id: string) => void;
 }) {
   const [search, setSearch] = useQueryValue('invoicesSearch', '', 'invoicesPage');
   const [statusFilter, setStatusFilter] = useQueryValue('invoicesStatus', 'all', 'invoicesPage');
@@ -50,6 +50,7 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
 
   filtered.sort((a, b) => b.lastModified.localeCompare(a.lastModified));
   const pagination = usePagination(filtered, 'invoicesPage');
+  const correctionSource = actions ? latestDocument(actions.invoice) : null;
 
   function closeActions() {
     setActions(null);
@@ -62,7 +63,7 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
     const bounds = trigger.getBoundingClientRect();
     setActions({
       invoice,
-      left: Math.max(8, bounds.right - 160),
+      left: Math.max(8, bounds.right - 220),
       top: bounds.bottom + 108 <= window.innerHeight ? bounds.bottom + 4 : Math.max(8, bounds.top - 100),
     });
   }
@@ -133,7 +134,11 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
     {actions && createPortal(<div id="invoice-action-options" ref={menu} className="invoice-action-menu" role="group"
       aria-label={`Actions for ${actions.invoice.proformaNo}`} style={{ top: actions.top, left: actions.left }}
       onBlur={event => { if (event.relatedTarget && event.relatedTarget !== actionButton.current && !event.currentTarget.contains(event.relatedTarget)) closeActions(); }}>
-      <button type="button" onClick={() => { closeActions(); onClone(actions.invoice.id); }}><Copy size={16} />Duplicate</button>
+      {correctionSource && correctionSource.stage !== 'PROFORMA' && (
+        <button type="button" onClick={() => { closeActions(); onCorrect(correctionSource); }}>
+          <FilePenLine size={16} />Create corrected draft
+        </button>
+      )}
       <button type="button" className="invoice-delete-action" onClick={() => {
         setDeleteWord('');
         setConfirmDelete(actions.invoice);
