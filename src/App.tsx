@@ -1,3 +1,4 @@
+import { SavedItemPicker } from './components/SavedItemPicker';
 import { catalogColours, findCatalogItem, uniqueColours } from './utils/catalogItems';
 import { LoadingState } from './components/ui/LoadingState';
 import { WorkspaceShell } from './app/WorkspaceShell';
@@ -472,22 +473,8 @@ export default function App() {
                           event.preventDefault();
                           if (selectedCatalogItem) addCatalogItem(selectedCatalogItem);
                         }}>
-                          <label className="field">
-                            <span>Saved item</span>
-                            <select value={selectedCatalogItem?.id ?? ""} onChange={event => setItemSelection({
-                              invoiceId: currentCase.id,
-                              itemId: event.target.value,
-                            })}>
-                              <option value="">{catalog.length ? "Choose a vehicle or spare part" : "No saved items yet"}</option>
-                              {(["Vehicles", "Spare parts"] as const).map(group => {
-                                const items = catalog.filter(item => (item.itemType === "spare") === (group === "Spare parts"))
-                                  .sort((a, b) => a.name.localeCompare(b.name));
-                                return items.length > 0 && <optgroup key={group} label={group}>
-                                  {items.map(item => <option key={item.id} value={item.id}>{item.name}{item.make ? ` ? ${item.make}` : ""}</option>)}
-                                </optgroup>;
-                              })}
-                            </select>
-                          </label>
+                          <SavedItemPicker key={currentCase.id} catalog={catalog} selected={selectedCatalogItem}
+                            onSelect={item => setItemSelection({ invoiceId: currentCase.id, itemId: item?.id ?? "" })} />
                           <button type="submit" className="primary-button" disabled={!selectedCatalogItem}><Plus size={16} />Add item</button>
                         </form>
                         <div className="invoice-add-alternatives">

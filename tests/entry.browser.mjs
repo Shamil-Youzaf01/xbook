@@ -81,12 +81,15 @@ try {
   await page.screenshot({ path: path.join(dir, 'invoice-desktop.png') });
   const itemSelect = page.getByRole('combobox', { name: 'Saved item' });
   assert.ok(await button('Add item').isDisabled());
-  await itemSelect.selectOption(catalog[1].id);
+  await itemSelect.fill('touring seat');
+  await page.getByRole('listbox', { name: 'Matching items' }).getByRole('option').filter({ hasText: catalog[1].name }).click();
   await button('Add item').click();
   assert.equal(await page.locator('.entry-table .entry-item').count(), 3);
-  await itemSelect.selectOption(catalog[0].id);
+  await itemSelect.fill('royal 350');
+  await itemSelect.press('ArrowDown');
+  await itemSelect.press('Enter');
   await button('Add item').click();
-  assert.equal(await itemSelect.inputValue(), catalog[0].id);
+  assert.equal(await itemSelect.inputValue(), catalog[0].name);
   const secondColour = page.getByLabel('Colour line 4', { exact: true });
   assert.equal(await secondColour.inputValue(), '');
   await secondColour.selectOption('Red');
@@ -148,6 +151,27 @@ try {
   await page.locator('.entry-item').first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(dir, 'invoice-mobile.png') });
   assert.ok(await page.locator('.app-viewport').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  const catalogKey = base + '/api/state/autoexport_master_item_catalog_v1';
+  const currentCatalog = await (await context.request.get(catalogKey)).json();
+  const largeCatalog = Array.from({ length: 1000 }, (_, index) => ({
+    ...catalog[1], id: 'large-' + index, name: 'Catalog spare ' + index,
+    hsCode: '77' + String(index).padStart(4, '0'),
+  }));
+  assert.ok((await context.request.put(catalogKey, { data: {
+    value: [...currentCatalog.value, ...largeCatalog], revision: currentCatalog.revision,
+  } })).ok());
+  await page.reload();
+  await itemSelect.click();
+  const results = page.getByRole('listbox', { name: 'Matching items' });
+  assert.equal(await results.getByRole('option').count(), 12);
+  await results.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await results.getByRole('option').nth(12).waitFor();
+  assert.equal(await results.getByRole('option').nth(12).getAttribute('aria-setsize'), String(largeCatalog.length + currentCatalog.value.length));
+  await itemSelect.fill('770999');
+  assert.equal(await results.getByRole('option').count(), 1);
+  await itemSelect.press('Enter');
+  assert.equal(await itemSelect.inputValue(), 'Catalog spare 999');
+  assert.equal(await results.count(), 0);
   assert.deepEqual(errors, []);
-  console.log('PASS inline entry, clear zero, saved colours and fuel, independent boxes, add line, CSV, reload, and mobile. Screenshots: ' + dir);
+  console.log('PASS inline entry, saved colours, CSV, mobile and keyboard search in a 1,003-item catalog. Screenshots: ' + dir);
 } catch (error) { await page.screenshot({ path: path.join(dir, 'failure.png') }); console.log(await page.locator('[role=dialog]').innerText().catch(() => 'No dialog')); console.log('Failure screenshot: ' + dir); throw error; } finally { await browser.close(); }

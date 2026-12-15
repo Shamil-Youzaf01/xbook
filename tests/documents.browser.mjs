@@ -111,8 +111,8 @@ try {
   assert.ok(bike && spare, 'Catalog has both a vehicle and a spare fixture');
   for (const item of [bike, car, spare]) {
     const dropdown = page.getByRole('combobox', { name: 'Saved item' });
-    const option = dropdown.getByRole('option').filter({ hasText: item.name }).first();
-    await dropdown.selectOption(await option.getAttribute('value'));
+    await dropdown.fill(item.name);
+    await page.getByRole('listbox', { name: 'Matching items' }).getByRole('option').filter({ hasText: item.name }).first().click();
     await button('Add item').click();
   }
   for (const [index,item] of [bike,car].entries()) { const row = page.locator('.data-table tbody tr').filter({ hasText:item.name }); await row.getByRole('button',{ name:/Edit line/ }).click(); await field('Chassis number').fill(index ? 'MA1QA123456789012' : 'ME3QA123456789012'); await field('Engine number').fill(`QA-ENGINE-${index+1}`); await page.getByLabel('I checked chassis and engine numbers against the RC.').check(); await button('Save line item').click(); }
