@@ -89,14 +89,14 @@ try {
   await page.getByRole('button', { name: 'Preview & print', exact: true }).click();
   await page.getByText('Draft preview — finish these checks before downloading', { exact: true }).waitFor();
   assert.ok(await page.getByRole('button', { name: /^Download document pack/ }).isDisabled());
-  await page.getByRole('button', { name: 'All invoices', exact: true }).click();
+  await page.getByRole('link', { name: 'Invoices', exact: true }).click();
   await page.getByRole('button', { name: 'Duplicate ' + invoice.proformaNo, exact: true }).click();
   const duplicated = await waitState(value => value.length === 2);
   assert.ok(duplicated[0].items.every(item => item.itemType === 'spare' || (!item.engineNo && !item.chassisNo)));
   assert.equal(duplicated.find(value => value.id === invoice.id).items[0].engineNo, invoice.items[0].engineNo);
   console.log('PASS readiness and repeat shipments: downloads blocked for incomplete drafts; repeated shipment clears unique identifiers.');
 
-  await page.getByRole('button', { name: 'All invoices', exact: true }).click();
+  await page.getByRole('link', { name: 'Invoices', exact: true }).click();
   await page.getByRole('button', { name: 'Create invoice', exact: true }).first().click();
   await page.getByRole('button', { name: '+ Add a new consignee here', exact: true }).click();
   await page.getByLabel('New consignee name', { exact: true }).fill('Travel customer');
@@ -109,7 +109,7 @@ try {
   const approvedCustoms = { ...approvedProforma, id: 'approved-customs', sourceInvoiceId: approvedProforma.id, stage: 'CUSTOMS', lcDetails: { lcNo: 'ARCHIVE-LC', lcDate: '01-12-2026' } };
   await context.request.put(`${base}/api/state/${key}`, { data: { value: [approvedProforma, approvedCustoms, ...records] } });
   await page.reload();
-  await page.getByRole('button', { name: 'All invoices', exact: true }).click();
+  await page.getByRole('link', { name: 'Invoices', exact: true }).click();
   await page.getByRole('button', { name: 'Open 099-26-27', exact: true }).click();
   await page.getByRole('button', { name: 'Create corrected draft', exact: true }).click();
   const corrected = await waitState(value => value.length === records.length + 3);
@@ -118,7 +118,7 @@ try {
   assert.deepEqual(corrected.find(record => record.id === approvedCustoms.id), approvedCustoms);
   console.log('PASS document correction: a new draft is created and the approved customs record remains unchanged.');
 
-  await page.getByRole('button', { name: 'All invoices', exact: true }).click();
+  await page.getByRole('link', { name: 'Invoices', exact: true }).click();
   await page.screenshot({ path: 'data/workspace-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);

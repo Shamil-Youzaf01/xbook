@@ -4,7 +4,6 @@ import { WorkspaceShell } from './app/WorkspaceShell';
 import { useWorkspaceRoute, type InvoiceTab } from './app/useWorkspaceRoute';
 import { lazy, Suspense, useEffect, useState } from "react";
 import {
-  ArrowLeft,
   LoaderCircle,
   ScanLine,
   Plus,
@@ -439,63 +438,38 @@ export default function App() {
               />
             ) : (
               <div className="invoice-workflow">
-                <div className="invoice-heading no-print">
-                  <button
-                    className="back-link"
-                    onClick={() => navigate("invoices")}
-                  >
-                    <ArrowLeft size={16} />
-                    All invoices
-                  </button>
-                  <div className="flex flex-wrap items-center gap-3 mt-3">
-                    <h1>
-                      {currentCase.stage === "PROFORMA"
-                        ? currentCase.proformaNo
-                        : currentCase.commercialInvoiceNo}
-                    </h1>
-                    <span
-                      className={`status-badge ${currentCase.stage.toLowerCase()}`}
-                    >
-                      {currentCase.stage.toLowerCase()}
-                    </span>
+                <header className="invoice-heading no-print">
+                  <div className="invoice-identity">
+                    <h1>Invoice {currentCase.stage === "PROFORMA" ? currentCase.proformaNo : currentCase.commercialInvoiceNo}</h1>
+                    <p>{currentCase.parties.consignee.name}</p>
                   </div>
-                  <p className="muted mt-1">
-                    {currentCase.parties.consignee.name}
-                  </p>
-                </div>
-                <div className="workflow-progress no-print">{itemsLocked && <button className="secondary-button" onClick={unlockItems}>Create corrected draft</button>}
-                  <div>
-                    {(["PROFORMA", "CUSTOMS", "FINAL"] as const).map(
-                      (stage, index) => {
-                        const document = stageDocuments.find(
-                          (c) => c.stage === stage,
-                        );
-                        return (
-                          <button
-                            key={stage}
-                            disabled={!document}
-                            className={
-                              currentCase.stage === stage ? "active" : ""
-                            }
-                            onClick={() => document && openInvoice(document.id)}
-                          >
-                            <span>{index + 1}</span>
-                            {stage === "PROFORMA"
-                              ? "Proforma & undertakings"
-                              : stage === "CUSTOMS"
-                                ? "Customs documents"
-                                : "Final shipping documents"}
+                  <div className="invoice-stage-controls">
+                    <nav className="invoice-stage-nav" aria-label="Document stages">
+                      {([
+                        { id: "PROFORMA", label: "Proforma" },
+                        { id: "CUSTOMS", label: "Customs" },
+                        { id: "FINAL", label: "Final" },
+                      ] as const).map(({ id, label }) => {
+                        const document = stageDocuments.find(stage => stage.stage === id);
+                        if (currentCase.stage === id) return <span key={id} aria-current="step">{label}</span>;
+                        return <button key={id} type="button" disabled={!document}
+                          onClick={() => document && openInvoice(document.id)}>{label}</button>;
+                      })}
+                    </nav>
+                    {(itemsLocked && invoiceTab !== "items" || currentCase.stage !== "FINAL" && !nextDocument) && (
+                      <div className="invoice-stage-actions">
+                        {itemsLocked && invoiceTab !== "items" && (
+                          <button type="button" className="secondary-button" onClick={unlockItems}>Create corrected draft</button>
+                        )}
+                        {currentCase.stage !== "FINAL" && !nextDocument && (
+                          <button type="button" className="primary-button" onClick={() => setCreatingStage(true)}>
+                            Create {nextStage === "CUSTOMS" ? "customs" : "final"} documents
                           </button>
-                        );
-                      },
+                        )}
+                      </div>
                     )}
                   </div>
-                  {currentCase.stage !== "FINAL" && !nextDocument && (
-                    <button className="primary-button" onClick={() => setCreatingStage(true)}>
-                      Create {nextStage === "CUSTOMS" ? "customs" : "final"} documents
-                    </button>
-                  )}
-                </div>
+                </header>
                 {currentIssues.length > 0 && invoiceTab !== "documents" && <details className="invoice-checks no-print">
                   <summary>{currentIssues.length} {currentIssues.length === 1 ? 'detail to review' : 'details to review'} before printing</summary>
                   <ul>{currentIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>

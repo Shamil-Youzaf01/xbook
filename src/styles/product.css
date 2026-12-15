@@ -57,7 +57,6 @@
  .row-actions button, .icon-button { min-width: 36px; min-height: 36px; display: inline-grid; place-items: center; color: var(--muted); }
  .empty-state { color: var(--muted); padding: var(--space-16) var(--space-6); }
  .empty-state h3 { color: var(--text); font-size: 17px; }
- .workflow-progress { gap: var(--space-3); flex-wrap: wrap; }
  .readiness-panel { margin: var(--space-5) var(--space-8); border-radius: var(--radius); background: var(--surface); border-color: var(--border); }
  .line-summary { gap: 0; border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); overflow: hidden; }
  .line-summary > div, .line-summary > div:last-child { border: 0; border-radius: 0; background: transparent; color: var(--text); padding: var(--space-5); }
@@ -132,7 +131,6 @@
     .workspace-breadcrumb { flex: 1; }
     .drawer-close { display: flex; }
     .invoice-checks { padding-inline: 12px; }
-    .workspace-breadcrumb a, .workspace-breadcrumb svg { display: none; }
     .topbar .cloud-save-status { flex: 1 0 100%; }
   }
 }
@@ -208,5 +206,29 @@
     .entry-table .entry-detail-row:last-child td { border-bottom: 0; }
     .entry-details, .entry-vehicle-details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .entry-detail-colour { grid-column: 1 / -1; }
+  }
+}
+
+@media screen {
+  .topbar.invoice-topbar { border-bottom: 0; }
+  .invoice-register-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
+  .invoice-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; padding: 8px 32px 20px; border: 0; }
+  .invoice-identity { min-width: 0; }
+  .invoice-identity h1 { margin: 0; overflow-wrap: anywhere; }
+  .invoice-identity p { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .invoice-stage-controls, .invoice-stage-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+  .invoice-stage-nav { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--background); }
+  .invoice-stage-nav > * { display: grid; place-items: center; min-height: 34px; padding: 6px 12px; border-radius: 4px; color: var(--muted); font-size: 13px; }
+  .invoice-stage-nav button:not(:disabled):hover { background: var(--surface); }
+  .invoice-stage-nav [aria-current=step] { background: var(--brand-subtle); color: var(--brand); font-weight: 650; }
+  @media (max-width: 1024px) {
+    .invoice-heading { padding-inline: 20px; }
+  }
+  @media (max-width: 767px) {
+    .invoice-heading { padding: 8px 12px 16px; gap: 12px; }
+    .invoice-stage-controls { width: 100%; }
+    .invoice-stage-nav { flex: 1 0 100%; }
+    .invoice-stage-nav > * { flex: 1; min-height: 40px; }
+    .invoice-topbar .cloud-save-status.save-complete { order: 0; flex-basis: auto; padding: 0; }
   }
 }

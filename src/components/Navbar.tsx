@@ -1,6 +1,6 @@
 import { confirmNavigation } from '../utils/storage';
 import { CloudSaveStatus } from './CloudSaveStatus';
-import { ChevronDown, ChevronRight, LogOut, Menu, UserRound } from 'lucide-react';
+import { ArrowLeft, ChevronDown, LogOut, Menu, UserRound } from 'lucide-react';
 import type { AppView } from '../types/exportTypes';
 import { NAV_ITEMS } from './Sidebar';
 import { useAuth } from './AuthGate';
@@ -17,10 +17,14 @@ export function Navbar({ activeView, record, navigationOpen, onToggleSidebar, on
 }) {
   const auth = useAuth();
   const label = NAV_ITEMS.find(item => item.id === activeView)?.label;
-  return <header className="topbar no-print">
+  return <header className={`topbar no-print${record ? " invoice-topbar" : ""}`}>
     <button className="mobile-menu icon-button" onClick={onToggleSidebar} aria-label="Toggle navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation"><Menu size={19} /></button>
     <nav className="workspace-breadcrumb" aria-label="Breadcrumb">
-      {record ? <><a href={registerUrl()} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate('invoices'); } }}>Invoices</a><ChevronRight size={14} /><span aria-current="page">{record}</span></> : <span aria-current="page">{label}</span>}
+      {record ? <a className="invoice-register-link" href={registerUrl()} onClick={event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        onNavigate('invoices');
+      }}><ArrowLeft size={16} aria-hidden="true" />Invoices</a> : <span aria-current="page">{label}</span>}
     </nav>
     <CloudSaveStatus />
     <details className="workspace-profile" onKeyDown={event => {

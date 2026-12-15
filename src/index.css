@@ -103,7 +103,6 @@
 .modal-card { width: 100%; max-width: 620px; max-height: calc(100dvh - 48px); overflow-y: auto; display: flex; flex-direction: column; gap: 22px; background: #fff; padding: 28px; border-radius: 14px; box-shadow: 0 20px 60px #0002; }
 .info-panel { background: #fafafa; border: 1px solid #e4e4e7; border-radius: 8px; padding: 14px; font-size: 12px; line-height: 1.7; }
 .invoice-heading { padding: 28px 32px 24px; }
-.back-link { color: #71717a; font-size: 12px; display: flex; gap: 8px; align-items: center; }
 .invoice-tabs { display: flex; padding: 0 32px; gap: 28px; border-bottom: 1px solid #e4e4e7; }
 .invoice-tabs button { font-size: 12px; padding: 12px 0; border-bottom: 2px solid transparent; color: #71717a; }
 .invoice-tabs button.active { border-bottom-color: #4f46e5; color: #4f46e5; font-weight: 600; }
@@ -226,12 +225,6 @@
 .letterhead-upload-preview.header img { aspect-ratio: 194 / 40; }
 .letterhead-upload-preview.footer img { aspect-ratio: 194 / 10; }
 .letterhead-upload-empty { padding: 24px 12px; background: #fafafa; text-align: center; color: #a1a1aa; font-size: 12px; }
-.workflow-progress { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 32px 24px; flex-wrap: wrap; }
-.workflow-progress > div { display: flex; gap: 14px; flex-wrap: wrap; }
-.workflow-progress > div > button { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #71717a; }
-.workflow-progress > div > button span { width: 23px; height: 23px; display: grid; place-items: center; border: 1px solid #e4e4e7; background: #fff; border-radius: 50%; }
-.workflow-progress > div > button.active { color: #4f46e5; font-weight: 600; }
-.workflow-progress > div > button.active span { background: #eef2ff; border-color: #c7d2fe; }
 .stage-document-summary { margin-bottom: 22px; }
 .stage-document-summary h2 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
 .document-download-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
@@ -345,10 +338,6 @@
   .summary-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid { grid-template-columns: 1fr; }
   .custom-detail-field { grid-template-columns: 1fr; align-items: stretch; }
-  .workflow-progress { padding: 0 12px 18px; align-items: stretch; }
-  .workflow-progress > div { width: 100%; display: grid; grid-template-columns: 1fr; gap: 7px; }
-  .workflow-progress > div > button { min-height: 40px; padding: 7px 9px; border: 1px solid #e4e4e7; border-radius: 8px; background: #fff; }
-  .workflow-progress > .primary-button { width: 100%; min-height: 44px; }
   .line-summary { grid-template-columns: 1fr; }
   .line-summary > div + div { border-left: 0; border-top: 1px solid #e4e4e7; }
   .line-summary > div { padding: 15px; }
@@ -461,11 +450,6 @@
   .modal-card { border-radius: 10px; max-width: 740px; padding: 28px; }
   .modal-backdrop { background: #082b2366; backdrop-filter: blur(3px); }
   .invoice-heading { background: white; border-bottom: 1px solid #e1e9e4; padding: 24px 32px; }
-  .invoice-heading h1::before { content: 'Invoice '; font-weight: 400; color: #6a8175; }
-  .back-link { color: #147d47; }
-  .workflow-progress { background: #fff; border-bottom: 1px solid #e1e9e4; }
-  .workflow-progress > div button.active { color: #147d47; }
-  .workflow-progress button.active > span { background: #147d47; color: #fff; }
   .invoice-tabs { background: white; border-color: #dce5df; }
   .invoice-tabs button.active { color: #147d47; border-color: #147d47; }
   .line-summary { border: 0; background: transparent; gap: 16px; margin-bottom: 22px; }
