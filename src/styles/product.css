@@ -207,27 +207,29 @@
 @media screen {
   .topbar.invoice-topbar { border-bottom: 0; }
   .invoice-register-link { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
-  .invoice-heading { display: grid; gap: 16px; padding: 8px 32px 20px; border: 0; }
-  .invoice-identity { min-width: 0; }
+  .invoice-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px 24px; padding: 8px 32px 20px; border: 0; }
+  .invoice-identity { flex: 1 1 220px; min-width: 0; }
   .invoice-identity h1 { margin: 0; overflow-wrap: anywhere; }
   .invoice-identity p { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-  .invoice-stage-controls { display: grid; gap: 12px; min-width: 0; }
-  .invoice-stage-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .invoice-stage-controls { display: grid; justify-items: end; gap: 8px; min-width: 0; max-width: 100%; margin-inline-start: auto; }
+  .invoice-stage-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
   .invoice-stage-nav {
     position: relative;
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: 4px;
-    border-radius: 8px;
+    inline-size: 226px;
+    max-inline-size: 100%;
+    padding: 3px;
+    border-radius: var(--radius);
     background: var(--brand-subtle);
     isolation: isolate;
   }
   .invoice-stage-nav::before {
     content: '';
     position: absolute;
-    inset-block: 4px;
-    left: 4px;
-    width: calc((100% - 8px) / 3);
+    inset-block: 3px;
+    left: 3px;
+    width: calc((100% - 6px) / 3);
     border-radius: 5px;
     background: var(--brand);
     pointer-events: none;
@@ -239,7 +241,7 @@
   .invoice-stage-nav button {
     display: grid;
     place-items: center;
-    min-height: 44px;
+    min-height: 34px;
     padding: 6px;
     border-radius: 5px;
     color: var(--brand);
@@ -256,6 +258,7 @@
   }
   @media (max-width: 767px) {
     .invoice-heading { padding: 8px 12px 16px; gap: 12px; }
+    .invoice-identity { flex-basis: 100%; }
     .invoice-topbar .cloud-save-status.save-complete { order: 0; flex-basis: auto; padding: 0; }
   }
 }

@@ -30,8 +30,20 @@ try {
     const revision = prior.ok() ? (await prior.json()).revision : 0;
     assert.ok((await context.request.put(base + '/api/state/' + key, { data: { value, revision } })).ok());
   }
+  async function checkStageLayout() {
+    const layout = await page.locator('.invoice-stage-controls').evaluate(controls => {
+      const heading = controls.closest('.invoice-heading');
+      const right = heading.getBoundingClientRect().right - parseFloat(getComputedStyle(heading).paddingRight);
+      const row = controls.querySelector('nav').getBoundingClientRect();
+      const actions = controls.querySelector('.invoice-stage-actions').getBoundingClientRect();
+      return { width: row.width, height: row.height, right: right - row.right, actionRight: row.right - actions.right, gap: actions.top - row.bottom };
+    });
+    assert.ok(layout.width <= 230 && layout.height <= 40.5 && Math.abs(layout.right) < 1
+      && Math.abs(layout.actionRight) < 1 && layout.gap >= 8, JSON.stringify(layout));
+  }
   await page.goto(base);
   await page.locator('.invoice-link').first().click();
+  await checkStageLayout();
   await page.getByLabel('Rate line 2', { exact: true }).fill('');
   assert.equal(await page.getByLabel('Rate line 2', { exact: true }).inputValue(), '');
   await page.getByLabel('Rate line 2', { exact: true }).pressSequentially('48');
@@ -120,12 +132,7 @@ try {
   assert.equal(await page.getByRole('link', { name: 'Invoices', exact: true }).count(), 1);
   assert.equal(await page.getByRole('heading', { name: 'Invoice ' + invoice.proformaNo, exact: true }).count(), 1);
   assert.equal(await page.locator('[aria-label="Document stages"] [aria-current=step]').textContent(), 'Proforma');
-  const stageLayout = await page.locator('.invoice-stage-controls').evaluate(controls => {
-    const row = controls.querySelector('nav').getBoundingClientRect();
-    const actions = controls.querySelector('.invoice-stage-actions').getBoundingClientRect();
-    return { fill: Math.abs(controls.getBoundingClientRect().width - row.width), gap: actions.top - row.bottom };
-  });
-  assert.ok(stageLayout.fill < 1 && stageLayout.gap >= 8);
+  await checkStageLayout();
   assert.equal(await page.locator('.invoice-topbar').evaluate(el => getComputedStyle(el).borderBottomWidth), '0px');
   const mobileQuantity = await page.getByLabel('Quantity line 1', { exact: true }).boundingBox();
   const mobileBoxes = await page.locator('.entry-item').first().locator('td[data-label="Boxes"]').boundingBox();
