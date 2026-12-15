@@ -433,21 +433,21 @@ export default function App() {
                     <p>{currentCase.parties.consignee.name}</p>
                   </div>
                   <div className="invoice-stage-controls">
-                    <nav className="invoice-stage-nav" aria-label="Document stages">
+                    <nav className="invoice-stage-nav" data-stage={currentCase.stage.toLowerCase()} aria-label="Document stages">
                       {([
                         { id: "PROFORMA", label: "Proforma" },
                         { id: "CUSTOMS", label: "Customs" },
                         { id: "FINAL", label: "Final" },
                       ] as const).map(({ id, label }) => {
                         const document = stageDocuments.find(stage => stage.stage === id);
-                        if (currentCase.stage === id) return <span key={id} aria-current="step">{label}</span>;
-                        return <button key={id} type="button" disabled={!document}
-                          onClick={() => document && openInvoice(document.id)}>{label}</button>;
+                        const active = currentCase.stage === id;
+                        return <button key={id} type="button" disabled={!document && !active} aria-current={active ? "step" : undefined}
+                          onClick={() => { if (document && !active) openInvoice(document.id); }}>{label}</button>;
                       })}
                     </nav>
-                    {(itemsLocked && invoiceTab !== "items" || currentCase.stage !== "FINAL" && !nextDocument) && (
+                    {(itemsLocked || (currentCase.stage !== "FINAL" && !nextDocument)) && (
                       <div className="invoice-stage-actions">
-                        {itemsLocked && invoiceTab !== "items" && (
+                        {itemsLocked && (
                           <button type="button" className="secondary-button" onClick={unlockItems}>Create corrected draft</button>
                         )}
                         {currentCase.stage !== "FINAL" && !nextDocument && (
@@ -521,7 +521,6 @@ export default function App() {
                       onUpdateItems={updateItems}
                       onNavigateToCatalog={() => navigate("items")}
                       locked={itemsLocked}
-                      onUnlock={unlockItems}
                     />
                   </>
                 )}

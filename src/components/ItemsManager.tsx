@@ -40,7 +40,7 @@ function InvoiceColourField({ value, options, onChange }: {
   </div>;
 }
 
-export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, locked = false, onUnlock, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[]) => void; onNavigateToCatalog: () => void; locked?: boolean; onUnlock?: () => void; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
+export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[]) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
   const [draft, setDraft] = useState<ExportItem | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkRate, setBulkRate] = useState('');
@@ -87,7 +87,6 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
     {locked && <div className="info-panel mb-5 lock-panel">
       <p><strong>Issued document set.</strong> Edit in a corrected draft to preserve this version.</p>
-      {onUnlock && <button type="button" className="secondary-button" onClick={onUnlock}>Create corrected draft</button>}
     </div>}
     {!locked && changedCodes > 0 && <div className="info-panel mb-5 lock-panel"><span>Saved items have different HS / HSN codes for {changedCodes} invoice line{changedCodes === 1 ? '' : 's'}. Update this invoice to use those codes.</span><button type="button" className="secondary-button" onClick={() => onUpdateItems(refreshedCodes)}>Update codes from saved items</button></div>}
     {(duplicates.duplicateChassis || duplicates.duplicateEngine) && <p role="alert" className="info-panel mb-5">{duplicates.message} Review the chassis and engine numbers before printing.</p>}

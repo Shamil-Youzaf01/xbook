@@ -120,6 +120,12 @@ try {
   assert.equal(await page.getByRole('link', { name: 'Invoices', exact: true }).count(), 1);
   assert.equal(await page.getByRole('heading', { name: 'Invoice ' + invoice.proformaNo, exact: true }).count(), 1);
   assert.equal(await page.locator('[aria-label="Document stages"] [aria-current=step]').textContent(), 'Proforma');
+  const stageLayout = await page.locator('.invoice-stage-controls').evaluate(controls => {
+    const row = controls.querySelector('nav').getBoundingClientRect();
+    const actions = controls.querySelector('.invoice-stage-actions').getBoundingClientRect();
+    return { fill: Math.abs(controls.getBoundingClientRect().width - row.width), gap: actions.top - row.bottom };
+  });
+  assert.ok(stageLayout.fill < 1 && stageLayout.gap >= 8);
   assert.equal(await page.locator('.invoice-topbar').evaluate(el => getComputedStyle(el).borderBottomWidth), '0px');
   const mobileQuantity = await page.getByLabel('Quantity line 1', { exact: true }).boundingBox();
   const mobileBoxes = await page.locator('.entry-item').first().locator('td[data-label="Boxes"]').boundingBox();

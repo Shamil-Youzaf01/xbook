@@ -112,6 +112,23 @@ try {
   await page.reload();
   await page.getByRole('link', { name: 'Invoices', exact: true }).click();
   await page.getByRole('button', { name: 'Open 099-26-27', exact: true }).click();
+  const stageNav = page.getByRole('navigation', { name: 'Document stages' });
+  await stageNav.evaluate(nav => {
+    nav.dataset.switchTest = 'mounted';
+    nav.addEventListener('transitionrun', event => {
+      if (event.pseudoElement === '::before' && event.propertyName === 'transform') nav.dataset.slideTest = 'running';
+    });
+  });
+  await stageNav.getByRole('button', { name: 'Customs', exact: true }).click();
+  await page.waitForFunction(() => document.querySelector('.invoice-stage-nav')?.dataset.slideTest === 'running');
+  assert.equal(await stageNav.getAttribute('data-switch-test'), 'mounted');
+  assert.equal(await stageNav.locator('[aria-current="step"]').textContent(), 'Customs');
+  await page.waitForFunction(() => {
+    const nav = document.querySelector('.invoice-stage-nav');
+    const before = getComputedStyle(nav, '::before');
+    return Math.abs(new DOMMatrix(before.transform).m41 - parseFloat(before.width)) < 1;
+  });
+  await stageNav.getByRole('button', { name: 'Proforma', exact: true }).click();
   await page.getByRole('button', { name: 'Create corrected draft', exact: true }).click();
   const corrected = await waitState(value => value.length === records.length + 3);
   assert.equal(corrected[0].stage, 'PROFORMA');

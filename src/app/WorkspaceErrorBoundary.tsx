@@ -1,8 +1,14 @@
-﻿import { Component, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 
-export class WorkspaceErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+type Props = { children: ReactNode; resetKey?: string };
+
+export class WorkspaceErrorBoundary extends Component<Props, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+
+  componentDidUpdate(previous: Props) {
+    if (this.state.failed && previous.resetKey !== this.props.resetKey) this.setState({ failed: false });
+  }
 
   render() {
     if (!this.state.failed) return this.props.children;

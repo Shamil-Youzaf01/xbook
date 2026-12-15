@@ -45,7 +45,7 @@ export function WorkspaceShell({ view, record, appName, onNavigate, children, ov
     <div className="app-main" inert={compact && drawer}>
       <Navbar activeView={view} record={record} navigationOpen={drawer} onToggleSidebar={toggle} onNavigate={navigate} />
       <main id="main-content" tabIndex={-1} className="app-viewport">
-        <WorkspaceErrorBoundary key={view + (record ?? '')}>
+        <WorkspaceErrorBoundary key={view} resetKey={record}>
           <Suspense fallback={<LoadingState />}>{children}</Suspense>
         </WorkspaceErrorBoundary>
       </main>
