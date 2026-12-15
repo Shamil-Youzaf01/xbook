@@ -3,10 +3,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .mobile-nav-backdrop { display: none; }
 .advanced-details > summary { cursor: pointer; font-size: 14px; font-weight: 600; }
 .advanced-details[open] > summary { margin-bottom: 20px; }
-@media screen and (min-width:1025px) {
-  .proforma-list td:nth-child(3), .proforma-list th:nth-child(3) { width: 220px; text-align: left; }
-  .proforma-list .status-badge { white-space: nowrap; font-size: 11px; }
-}
 .text-button { border: 0; background: transparent; color: #145a77; font: inherit; font-size: 12px; padding: 8px 3px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .text-button:disabled { color: #98a6b5; cursor: default; }
 .cloud-save-status { display: flex; align-items: center; gap: 7px; margin-left: auto; font-size: 11px; white-space: nowrap; color: #486257; }
@@ -65,7 +61,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .shipment-overview strong { display: block; font-size: 25px; letter-spacing: -1px; margin: 5px 0; }
 .shipment-overview span { font-size: 12px; color: #6a7d8b; }
 .shipment-overview button[aria-pressed=true] { border-color: #337298; background: #f4f9fc; }
-.invoice-next-step { display: block; margin-top: 6px; color: #647d8d; font-size: 11px; max-width: 220px; }
 @media screen and (max-width:767px) {
   .mobile-nav-backdrop { display: block; position: fixed; inset: 0; background: #112d4466; z-index: 45; border: 0; }
   .toast-region .app-toast:not(:last-child):not(.error) { display: none; }
@@ -103,14 +98,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
   .shipment-overview button { padding: 12px 10px; }
   .shipment-overview strong { font-size: 22px; }
   .shipment-overview span { font-size: 10px; }
-  .proforma-list { min-width: 0; display: block; }
-  .proforma-list thead { display: none; }
-  .proforma-list tbody { display: grid; gap: 12px; padding: 12px; }
-  .proforma-list tbody tr { display: grid; grid-template-columns: minmax(0,1fr) auto; padding: 14px; border: 1px solid #e2e9ee; border-radius: 12px; gap: 8px; }
-  .proforma-list tbody td { display: block; padding: 0; border: 0; min-width: 0; overflow-wrap: anywhere; }
-  .proforma-list tbody td:nth-child(2), .proforma-list tbody td:nth-child(3) { grid-column: 1; }
-  .proforma-list tbody td:nth-child(4) { grid-column: 2; grid-row: 1; text-align: right; }
-  .proforma-list tbody td:last-child { grid-column: 2; grid-row: 2 / 4; align-self: end; }
   .document-download-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px; gap: 8px; }
   .document-download-actions .document-pack-button { grid-column: 1 / -1; }
   .document-download-actions button { min-width: 0; font-size: 11px; justify-content: center; }

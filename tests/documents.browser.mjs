@@ -95,7 +95,7 @@ try {
     await page.reload();
     await page.getByRole('heading', { name: 'Invoices', exact: true }).waitFor();
   }
-  await nav('General'); assert.equal(await field('Invoice font size (pt)').inputValue(), '7');
+  await nav('General'); await page.getByRole('tab', { name: 'Printing', exact: true }).click(); assert.equal(await field('Invoice font size (pt)').inputValue(), '7');
   const fixtures = await page.evaluate(() => {
     return ['header','footer'].map(kind => { const canvas = document.createElement('canvas'); canvas.width = 2291; canvas.height = kind === 'header' ? 472 : 118; const ctx = canvas.getContext('2d'); ctx.fillStyle = kind === 'header' ? '#d0eafa' : '#3159a6'; ctx.fillRect(0,0,canvas.width,canvas.height); ctx.fillStyle = kind === 'header' ? '#174f83' : '#ffffff'; ctx.font = 'bold 80px Times New Roman'; ctx.fillText(`QA ${kind.toUpperCase()}`, 90, kind === 'header' ? 260 : 85); return canvas.toDataURL('image/png'); });
   });
@@ -182,7 +182,7 @@ try {
   }
   log('Download controls have consistent secondary widths, a prominent document pack, and usable touch heights across viewports');
   assert.ok(exportPayloads.length >= 8); assert.ok(exportPayloads.every(payload => Object.keys(payload.images).length === 2 && !payload.html.includes('src="data:image/'))); log('Each PDF export sends only two unique stationery images, including multi-page files');
-  await nav('General');
+  await nav('General'); await page.getByRole('tab', { name: 'Printing', exact: true }).click();
   for (const kind of ['header','footer']) await page.locator('.letterhead-upload').filter({has:page.locator('h3').filter({hasText:new RegExp('^'+kind+' image$')})}).getByRole('button',{name:'Remove',exact:true}).click();
   await button('Save settings').click(); await nav('Invoices'); await page.locator('.invoice-link').filter({hasText:'006-26-27'}).first().click(); await preview();
   await downloadPowerPoint('Download this PPTX',1,'default-stationery'); log('Default letterhead text and blue backgrounds remain editable');

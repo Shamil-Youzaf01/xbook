@@ -7,7 +7,7 @@ import { useAuth } from './AuthGate';
 
 function registerUrl() {
   const url = new URL(location.href);
-  for (const key of ['view', 'invoice', 'tab']) url.searchParams.delete(key);
+  for (const key of ['view', 'invoice', 'tab', 'settingsTab']) url.searchParams.delete(key);
   return url.pathname + url.search;
 }
 

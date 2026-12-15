@@ -36,9 +36,7 @@
  .data-table td { padding: var(--space-4) var(--space-5); border-color: var(--border); font-size: 13px; }
  .data-table tbody tr:hover { background: var(--brand-subtle); }
  .data-table td.tabular-nums { text-align: right; }
- .proforma-list th:nth-child(3), .proforma-list td:nth-child(3) { text-align: left; }
  .status-badge { border: 0; background: var(--background); color: var(--muted); font-size: 11px; padding: var(--space-1) var(--space-2); }
- .invoice-next-step { font-size: 12px; color: var(--muted); }
  .field { gap: var(--space-2); font-size: 13px; }
  .field > span { color: var(--text); }
  .field input, .field select, .field textarea, .standalone-input { border-color: var(--border); border-radius: var(--radius); min-height: 44px; font-size: 14px; padding: var(--space-3); color: var(--text); }
@@ -119,9 +117,6 @@
   .workspace-profile-menu strong { display: block; padding: 8px; overflow-wrap: anywhere; }
   .workspace-profile-menu button { display: flex; gap: 8px; align-items: center; padding: 8px; min-height: 36px; width: 100%; text-align: left; border-radius: 4px; }
   .workspace-profile-menu button:hover { background: var(--brand-subtle); }
-  .settings-index { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 12px 16px; margin-bottom: 20px; border-block: 1px solid var(--border); color: var(--brand); }
-  .settings-index a { padding: 4px 0; }
-  .settings-index a:hover { text-decoration: underline; }
   .drawer-close { display: none; }
   .invoice-checks { padding: 8px 32px; color: var(--muted); }
   .invoice-checks summary { cursor: pointer; }
@@ -230,5 +225,83 @@
     .invoice-stage-nav { flex: 1 0 100%; }
     .invoice-stage-nav > * { flex: 1; min-height: 40px; }
     .invoice-topbar .cloud-save-status.save-complete { order: 0; flex-basis: auto; padding: 0; }
+  }
+}
+
+@media screen {
+  .sidebar nav .sidebar-settings { margin-top: 12px; }
+  .sidebar nav button.active { box-shadow: inset 3px 0 var(--brand); }
+  .sidebar nav button.active::after { content: none; }
+  .sidebar .brand { gap: 8px; }
+
+  .invoice-register-table { container-type: inline-size; }
+  .proforma-list { table-layout: fixed; min-width: 0; }
+  .proforma-list th:nth-child(1) { width: 19%; }
+  .proforma-list th:nth-child(2) { width: 29%; }
+  .proforma-list th:nth-child(4) { width: 17%; }
+  .proforma-list th:nth-child(5) { width: 88px; }
+  .proforma-list th, .proforma-list td { text-align: left; }
+  .proforma-list td { overflow-wrap: anywhere; vertical-align: middle; }
+  .proforma-list th:nth-child(4), .proforma-list .invoice-list-amount { text-align: right; }
+  .proforma-list th:nth-child(5), .proforma-list .invoice-register-actions { text-align: center; padding-inline: 8px; }
+  .invoice-next-step { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+  .invoice-list-amount p { margin-top: 2px; }
+  .invoice-link { min-height: 32px; }
+  .invoice-link svg { flex-shrink: 0; }
+  .invoice-action-button { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 1px solid transparent; border-radius: var(--radius); color: var(--muted); }
+  .invoice-action-button:hover, .invoice-action-button[aria-expanded=true] { border-color: var(--border); background: var(--background); color: var(--text); }
+  .invoice-action-menu { position: fixed; z-index: 55; width: 160px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); box-shadow: 0 6px 20px #17291f24; }
+  .invoice-action-menu button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; border-radius: 4px; text-align: left; }
+  .invoice-action-menu button:hover { background: var(--background); }
+  .invoice-delete-action { color: var(--error); }
+  .danger-button { min-height: 40px; padding: 8px 16px; border-radius: var(--radius); background: var(--error); color: white; font-weight: 600; }
+  .danger-button:hover:not(:disabled) { background: #8c2523; }
+
+  .settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin-bottom: 20px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+  .settings-tabs button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px; color: var(--muted); border-radius: 4px; text-align: left; font-size: 13px; }
+  .settings-tabs button:hover { background: var(--background); }
+  .settings-tabs button[aria-selected=true] { box-shadow: inset 3px 0 var(--brand); background: var(--brand-subtle); color: var(--brand); font-weight: 650; }
+  .settings-panel section.mt-6 { margin-top: 0; }
+  @media (prefers-reduced-motion: no-preference) {
+    .settings-panel { animation: settings-panel-enter 150ms ease-out both; }
+    @keyframes settings-panel-enter {
+      from { opacity: .65; transform: translateY(3px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  }
+
+  @container (max-width: 650px) {
+    .invoice-register-table .proforma-list, .proforma-list tbody { display: block; }
+    .proforma-list thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .proforma-list tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 12px; padding: 12px; border-bottom: 1px solid var(--border); }
+    .proforma-list tbody tr:last-child { border-bottom: 0; }
+    .proforma-list tbody td { display: block; border: 0; padding: 0; min-width: 0; }
+    .invoice-register-number { grid-area: 1 / 1; align-self: center; }
+    .invoice-register-consignee { grid-area: 2 / 1 / 3 / -1; }
+    .invoice-register-status { grid-area: 3 / 1; }
+    .invoice-list-amount { grid-area: 3 / 2; min-width: 78px; align-self: center; }
+    .proforma-list .invoice-register-actions { grid-area: 1 / 2; justify-self: end; padding: 0; }
+  }
+  @media (max-width: 767px) {
+    .settings-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .settings-tabs button { min-width: 0; }
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(.primary-button, .secondary-button, .danger-button, .icon-button, .invoice-action-button,
+    .invoice-action-menu button, .row-actions button, .settings-tabs button, .invoice-stage-nav button) {
+    transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out,
+      scale 120ms ease-out, translate 140ms ease-out;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :is(button.primary-button, button.secondary-button):enabled:hover { translate: 0 -1px; }
+  }
+
+  button:is(.primary-button, .secondary-button, .danger-button, .icon-button, .invoice-action-button):enabled:active,
+  :is(.invoice-action-menu, .row-actions, .settings-tabs, .invoice-stage-nav) button:enabled:active {
+    scale: .97;
+    translate: 0;
   }
 }

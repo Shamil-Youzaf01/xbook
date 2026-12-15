@@ -35,8 +35,7 @@ The mobile scanner has Review and Source tabs, PDF paging/zoom, and fixed save a
 - **Invoices:** Create an invoice using a saved consignee. Add saved items, enter shipment-specific chassis and engine numbers, edit invoice details, then preview and print.
 - **Items:** Create, edit, duplicate, and save reusable vehicle models and spare parts. These records do not contain unique chassis or engine numbers.
 - **Consignees:** Save customer names, addresses, and optional buyer details for use in invoices.
-- **Company Info:** Edit exporter details, banking information, and the document signatory. Exporter and banking defaults are copied into new invoices; existing invoices retain their saved details.
-- **General:** Edit application and invoice defaults, upload header/footer images, adjust print sizes and supporting document wording, download a JSON backup, and review invoice activity.
+- **General:** Use tabs for invoice defaults, company details, printing, account security, backups, and invoice activity.
 
 Document sets follow this workflow. Each new stage is saved as a separate snapshot linked to its earlier stage:
 

@@ -171,7 +171,7 @@ export interface ExportCase {
   invoiceDetailFields?: InvoiceDetailField[];
 }
 
-export type AppView = 'invoices' | 'items' | 'consignees' | 'company' | 'general';
+export type AppView = 'invoices' | 'items' | 'consignees' | 'general';
 
 export type Consignee = Parties['consignee'] & {
   id: string;

@@ -36,8 +36,11 @@ try {
  await page.setViewportSize({width:1440,height:1000});
  if(mode==='after'){
   await page.getByRole('button',{name:'Next page',exact:true}).click();assert.equal(await page.locator('tbody tr').count(),6);
+  assert.equal(await page.getByRole('navigation', { name: 'Table pagination' }).getByRole('status').textContent(), '26–31 of 31');
   await page.getByRole('searchbox',{name:'Search invoices'}).fill('DESIGN-000');assert.equal(await page.locator('tbody tr').count(),1);
   assert.equal(new URL(page.url()).searchParams.get('invoicesSearch'),'DESIGN-000');
+  assert.equal(await page.getByRole('navigation', { name: 'Table pagination' }).count(), 0);
+  assert.equal(await page.locator('.invoice-register .pagination').textContent(), '1 result');
   await page.getByRole('button',{name:'Open DESIGN-000',exact:true}).click();
   await page.getByRole('button',{name:'Invoice details',exact:true}).click();
   await page.reload();
@@ -49,7 +52,7 @@ try {
   await page.getByRole('button',{name:'Create invoice',exact:true}).first().click();const dialog=page.getByRole('dialog');await dialog.waitFor();
   await page.keyboard.press('Shift+Tab');assert.ok(await dialog.evaluate(el=>el.contains(document.activeElement)));
   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden'});
-  for(const name of ['Items','Consignees','Company Info','General']){await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,exact:true}).waitFor();for (const width of [360,390,768,1024,1280,1440,1920]) {
+  for(const name of ['Items','Consignees','General']){await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name,exact:true}).click();await page.getByRole('heading',{name,exact:true}).waitFor();for (const width of [360,390,768,1024,1280,1440,1920]) {
     await page.setViewportSize({width,height:1000});await page.waitForTimeout(100);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Module overflow '+name+' '+width);
     await page.screenshot({path:`artifacts/redesign/${mode}-${name.replaceAll(' ','-')}-${width}.png`,fullPage:true});
@@ -57,7 +60,21 @@ try {
    await page.setViewportSize({width:1440,height:1000});}
  }
  if(mode==='after'){
+  const tabs = page.getByRole('tablist', { name: 'Settings sections' });
+  assert.equal(await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Company Info' }).count(), 0);
+  await tabs.getByRole('tab', { name: 'Company Info' }).click();
+  await page.getByRole('heading', { name: 'Company details', exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Application name').count(), 0);
+  await page.reload();
+  await tabs.getByRole('tab', { name: 'Company Info', selected: true }).waitFor();
+  await tabs.getByRole('tab', { name: 'Printing' }).click();
+  await page.getByRole('heading', { name: 'Document printing', exact: true }).waitFor();
+  assert.equal(await page.getByRole('heading', { name: 'Company details' }).count(), 0);
+  await tabs.getByRole('tab', { name: 'Invoice defaults' }).click();
   const appName=page.getByLabel('Application name',{exact:false});await appName.fill('Unsaved name');
+  page.once('dialog',dialog=>dialog.dismiss());
+  await tabs.getByRole('tab', { name: 'Company Info' }).click();
+  assert.equal(await appName.inputValue(), 'Unsaved name');
   page.once('dialog',dialog=>dialog.dismiss());
   await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'Invoices',exact:true}).click();
   assert.equal(await appName.inputValue(),'Unsaved name');

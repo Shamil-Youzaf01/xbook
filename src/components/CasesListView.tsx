@@ -1,25 +1,28 @@
+import { createPortal } from 'react-dom';
 import { useQueryValue } from '../app/useQueryValue';
 import { PageHeader } from './ui/PageHeader';
 import { SearchField } from './ui/SearchField';
 import { usePagination } from '../hooks/usePagination';
+import { FormField } from './FormField';
 import { Pagination } from './ui/Pagination';
 import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CSSProperties, PointerEvent } from 'react';
-import { Plus, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal, X } from 'lucide-react';
+import { Plus, FileText, ArrowUpRight, Copy, Trash2, MoreHorizontal } from 'lucide-react';
 import { ExportCase } from '../types/exportTypes';
 import { calculateCaseSummary, formatCurrency } from '../utils/calculations';
 import { invoiceRegisterEntries } from '../utils/invoiceRegister';
 
-type Swipe = { id: string; pointerId: number; x: number; y: number; open: boolean; horizontal: boolean };
-
-export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete }: { cases: ExportCase[]; onSelectCase: (id: string) => void; onCreate: () => void; onClone: (id: string) => void; onDelete: (id: string) => void }) {
+export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete }: {
+  cases: ExportCase[]; onSelectCase: (id: string) => void; onCreate: () => void;
+  onClone: (id: string) => void; onDelete: (id: string) => void;
+}) {
   const [search, setSearch] = useQueryValue('invoicesSearch', '', 'invoicesPage');
   const [statusFilter, setStatusFilter] = useQueryValue('invoicesStatus', 'all', 'invoicesPage');
-  const [revealedId, setRevealedId] = useState<string | null>(null);
-  const [dragged, setDragged] = useState<{ id: string; progress: number } | null>(null);
-  const dragStart = useRef<Swipe | null>(null);
-  const suppressClickUntil = useRef(0);
+  const [actions, setActions] = useState<{ invoice: ExportCase; top: number; left: number } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ExportCase | null>(null);
+  const [deleteWord, setDeleteWord] = useState('');
+  const menu = useRef<HTMLDivElement>(null);
+  const actionButton = useRef<HTMLButtonElement | null>(null);
   const proformas = useMemo(() => invoiceRegisterEntries(cases), [cases]);
   const latest = useMemo(() => {
     const documents = new Map<string, ExportCase>();
@@ -48,66 +51,57 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
   filtered.sort((a, b) => b.lastModified.localeCompare(a.lastModified));
   const pagination = usePagination(filtered, 'invoicesPage');
 
-  function closeActions(id?: string) {
-    setRevealedId(null); setDragged(null); dragStart.current = null;
-    if (id) requestAnimationFrame(() => document.getElementById('invoice-more-' + id)?.focus({ preventScroll: true }));
+  function closeActions() {
+    setActions(null);
   }
 
-  function revealActions(id: string) {
-    setRevealedId(id);
-    requestAnimationFrame(() => document.getElementById('invoice-delete-' + id)?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }));
+  function openActions(event: React.MouseEvent<HTMLButtonElement>, invoice: ExportCase) {
+    const trigger = event.currentTarget;
+    if (actions?.invoice.id === invoice.id) { closeActions(); return; }
+    actionButton.current = trigger;
+    const bounds = trigger.getBoundingClientRect();
+    setActions({
+      invoice,
+      left: Math.max(8, bounds.right - 160),
+      top: bounds.bottom + 108 <= window.innerHeight ? bounds.bottom + 4 : Math.max(8, bounds.top - 100),
+    });
   }
 
   useEffect(() => {
-    if (!revealedId) return;
+    if (!actions) return;
+    menu.current?.querySelector('button')?.focus({ preventScroll: true });
     function dismiss(event: globalThis.PointerEvent) {
-      if (!(event.target instanceof Element) || event.target.closest('[data-invoice-id]')?.getAttribute('data-invoice-id') !== revealedId) closeActions();
+      if (event.target instanceof Node && !menu.current?.contains(event.target) && !actionButton.current?.contains(event.target)) setActions(null);
     }
     function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') { event.preventDefault(); closeActions(revealedId!); }
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      setActions(null);
+      actionButton.current?.focus({ preventScroll: true });
     }
-    document.addEventListener('pointerdown', dismiss, true);
+    function onMove() { setActions(null); }
+    document.addEventListener('pointerdown', dismiss);
     document.addEventListener('keydown', escape);
-    return () => { document.removeEventListener('pointerdown', dismiss, true); document.removeEventListener('keydown', escape); };
-  }, [revealedId]);
+    window.addEventListener('resize', onMove);
+    window.addEventListener('scroll', onMove, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('keydown', escape);
+      window.removeEventListener('resize', onMove);
+      window.removeEventListener('scroll', onMove, true);
+    };
+  }, [actions]);
 
-  function startSwipe(event: PointerEvent<HTMLTableRowElement>, id: string) {
-    if (!event.isPrimary || event.button !== 0) return;
-    suppressClickUntil.current = 0;
-    if ((event.target as Element).closest('.invoice-actions')) return;
-    dragStart.current = { id, pointerId: event.pointerId, x: event.clientX, y: event.clientY, open: revealedId === id, horizontal: false };
+  function closeDelete() {
+    setConfirmDelete(null);
+    requestAnimationFrame(() => actionButton.current?.focus({ preventScroll: true }));
   }
-  function moveSwipe(event: PointerEvent<HTMLTableRowElement>) {
-    const start = dragStart.current;
-    if (!start || start.pointerId !== event.pointerId) return;
-    const dx = event.clientX - start.x, dy = event.clientY - start.y;
-    if (!start.horizontal) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
-      if (Math.abs(dy) >= Math.abs(dx)) { dragStart.current = null; return; }
-      start.horizontal = true;
-      event.currentTarget.setPointerCapture(event.pointerId);
-    }
-    setDragged({ id: start.id, progress: Math.max(0, Math.min(1, (start.open ? 1 : 0) - dx / 100)) });
-  }
-  function endSwipe(event: PointerEvent<HTMLTableRowElement>) {
-    const start = dragStart.current;
-    dragStart.current = null; setDragged(null);
-    if (!start || start.pointerId !== event.pointerId) return;
-    const dx = event.clientX - start.x;
-    if (start.horizontal) {
-      suppressClickUntil.current = performance.now() + 350;
-      setRevealedId(dx < -45 ? start.id : dx > 35 ? null : start.open ? start.id : null);
-    } else if (start.open) setRevealedId(null);
-  }
-  function cancelSwipe() { dragStart.current = null; setDragged(null); }
 
-  return <div className="page-content invoices-page" onClickCapture={event => {
-    if (performance.now() < suppressClickUntil.current && (event.target as Element).closest('[data-invoice-id]') && !(event.target as Element).closest('.invoice-actions')) { event.preventDefault(); event.stopPropagation(); suppressClickUntil.current = 0; }
-  }}>
+  return <div className="page-content invoices-page">
     <PageHeader title="Invoices" description="Track shipments from proforma to final documents." actions={<button className="primary-button" onClick={onCreate}><Plus size={18} />Create invoice</button>} />
     <section className="surface invoice-register">
       <div className="table-toolbar">
-        <SearchField label="Search invoices" placeholder="Search invoice or consignee?" value={search} onChange={value => { setSearch(value); closeActions(); }} />
+        <SearchField label="Search invoices" placeholder="Search invoice or consignee" value={search} onChange={value => { setSearch(value); closeActions(); }} />
         <label className="sort-control">Status
           <select aria-label="Filter invoices by status" value={statusFilter} onChange={event => { setStatusFilter(event.target.value); closeActions(); }}>
             <option value="all">All invoices</option>
@@ -116,32 +110,51 @@ export function CasesListView({ cases, onSelectCase, onCreate, onClone, onDelete
           </select>
         </label>
       </div>
-      <div className="overflow-x-auto"><table className="data-table proforma-list">
+      <div className="invoice-register-table"><table className="data-table proforma-list" aria-label="Invoice register">
         <thead><tr><th scope="col">Proforma invoice</th><th scope="col">Consignee</th><th scope="col">Status / next step</th><th scope="col">Amount</th><th scope="col">Actions</th></tr></thead>
         <tbody>{pagination.rows.map(c => {
-          const revealed = revealedId === c.id;
-          const progress = dragged?.id === c.id ? dragged.progress : revealed ? 1 : 0;
-          return <tr key={c.id} data-invoice-id={c.id} className={revealed ? 'delete-revealed' : ''} onPointerDown={event => startSwipe(event, c.id)} onPointerMove={moveSwipe} onPointerUp={endSwipe} onPointerCancel={cancelSwipe} onLostPointerCapture={event => { if (event.target === event.currentTarget && !event.currentTarget.hasPointerCapture(event.pointerId)) cancelSwipe(); }}>
-            <td><button className="invoice-link" onClick={() => onSelectCase(c.id)}>{c.proformaNo}<ArrowUpRight size={15} /></button></td>
-            <td><span className="invoice-consignee font-medium">{c.parties.consignee.name}</span></td>
-            <td><span className="status-badge">{checks(c).length ? 'Draft - needs review' : latestDocument(c).stage === 'FINAL' ? 'Final documents ready' : latestDocument(c).stage === 'CUSTOMS' ? 'Awaiting shipment' : 'Proforma ready'}</span><span className="invoice-next-step">{checks(c)[0] || (latestDocument(c).stage === 'FINAL' ? 'Download the document pack' : latestDocument(c).stage === 'CUSTOMS' ? 'Add shipping details for the final set' : 'Prepare customs after approval and LC')}</span></td>
-            <td className="invoice-list-amount tabular-nums font-semibold whitespace-nowrap">{formatCurrency(calculateCaseSummary(c).cnfTotal, c.currencySymbol)}<p className="muted mt-1 font-normal">{c.currency}</p></td>
-            <td><div className={'invoice-actions' + (dragged?.id === c.id ? ' is-dragging' : '')} style={{ '--delete-progress': progress } as CSSProperties}>
-              <div className="invoice-actions-default" inert={revealed} aria-hidden={revealed}>
-                <button className="invoice-action-button" onClick={() => onSelectCase(c.id)} title="Open workflow" aria-label={'Open ' + c.proformaNo}><ArrowUpRight size={17} /></button>
-                <button className="invoice-action-button" onClick={() => onClone(c.id)} title="Duplicate proforma" aria-label={'Duplicate ' + c.proformaNo}><Copy size={16} /></button>
-                <button className="invoice-action-button" id={'invoice-more-' + c.id} aria-label={'More actions for ' + c.proformaNo} aria-expanded={revealed} aria-controls={'invoice-delete-' + c.id} title="More actions" onClick={() => revealed ? closeActions(c.id) : revealActions(c.id)}><MoreHorizontal size={19} /></button>
-              </div>
-              <div className="invoice-actions-delete" id={'invoice-delete-' + c.id} inert={!revealed} aria-hidden={!revealed}>
-                <button className="swipe-delete-button" onClick={() => { onDelete(c.id); closeActions(c.id); }} title="Delete workflow" aria-label={'Delete ' + c.proformaNo}><Trash2 size={16} /><span>Delete</span></button>
-                <button className="invoice-action-button invoice-action-close" aria-label={'Close actions for ' + c.proformaNo} title="Close actions" onClick={() => closeActions(c.id)}><X size={17} /></button>
-              </div>
-            </div></td>
+          return <tr key={c.id} data-invoice-id={c.id}>
+            <td className="invoice-register-number"><button type="button" className="invoice-link" aria-label={`Open ${c.proformaNo}`} onClick={() => onSelectCase(c.id)}>{c.proformaNo}<ArrowUpRight size={15} /></button></td>
+            <td className="invoice-register-consignee"><span className="invoice-consignee font-medium">{c.parties.consignee.name}</span></td>
+            <td className="invoice-register-status"><span className="status-badge">{checks(c).length ? 'Draft - needs review' : latestDocument(c).stage === 'FINAL' ? 'Final documents ready' : latestDocument(c).stage === 'CUSTOMS' ? 'Awaiting shipment' : 'Proforma ready'}</span><span className="invoice-next-step">{checks(c)[0] || (latestDocument(c).stage === 'FINAL' ? 'Download the document pack' : latestDocument(c).stage === 'CUSTOMS' ? 'Add shipping details for the final set' : 'Prepare customs after approval and LC')}</span></td>
+            <td className="invoice-list-amount tabular-nums font-semibold">{formatCurrency(calculateCaseSummary(c).cnfTotal, c.currencySymbol)}<p className="muted font-normal">{c.currency}</p></td>
+            <td className="invoice-register-actions">
+              <button type="button" className="invoice-action-button" aria-label={`More actions for ${c.proformaNo}`}
+                aria-expanded={actions?.invoice.id === c.id}
+                aria-controls={actions?.invoice.id === c.id ? 'invoice-action-options' : undefined}
+                onClick={event => openActions(event, c)}><MoreHorizontal size={20} /></button>
+            </td>
           </tr>;
         })}</tbody>
       </table></div>
       <Pagination {...pagination} />
       {!filtered.length && <div className="empty-state"><FileText size={32} /><h3>{proformas.length ? 'No matching proforma invoices' : 'Your first invoice starts here'}</h3><p>{proformas.length ? 'Try another search.' : 'Save a consignee, then create a proforma invoice and add your items.'}</p><button className="primary-button" onClick={onCreate}><Plus size={16} />Create invoice</button></div>}
     </section>
+    {actions && createPortal(<div id="invoice-action-options" ref={menu} className="invoice-action-menu" role="group"
+      aria-label={`Actions for ${actions.invoice.proformaNo}`} style={{ top: actions.top, left: actions.left }}
+      onBlur={event => { if (event.relatedTarget && event.relatedTarget !== actionButton.current && !event.currentTarget.contains(event.relatedTarget)) closeActions(); }}>
+      <button type="button" onClick={() => { closeActions(); onClone(actions.invoice.id); }}><Copy size={16} />Duplicate</button>
+      <button type="button" className="invoice-delete-action" onClick={() => {
+        setDeleteWord('');
+        setConfirmDelete(actions.invoice);
+        closeActions();
+      }}><Trash2 size={16} />Delete</button>
+    </div>, document.body)}
+    {confirmDelete && <div className="modal-backdrop">
+      <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="delete-invoice-title" onSubmit={event => {
+        event.preventDefault();
+        if (deleteWord.trim().toLowerCase() !== 'delete') return;
+        onDelete(confirmDelete.id);
+        setConfirmDelete(null);
+      }}>
+        <h2 id="delete-invoice-title">Delete invoice {confirmDelete.proformaNo}?</h2>
+        <p>This deletes the invoice and its linked Customs and Final documents. This cannot be undone.</p>
+        <FormField label="Type delete to confirm" value={deleteWord} onChange={setDeleteWord} />
+        <div className="form-actions">
+          <button type="button" className="secondary-button" aria-label="Cancel deletion" onClick={closeDelete}>Cancel</button>
+          <button type="submit" className="danger-button" disabled={deleteWord.trim().toLowerCase() !== 'delete'}>Delete invoice</button>
+        </div>
+      </form>
+    </div>}
   </div>;
 }

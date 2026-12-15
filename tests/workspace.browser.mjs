@@ -90,7 +90,8 @@ try {
   await page.getByText('Draft preview — finish these checks before downloading', { exact: true }).waitFor();
   assert.ok(await page.getByRole('button', { name: /^Download document pack/ }).isDisabled());
   await page.getByRole('link', { name: 'Invoices', exact: true }).click();
-  await page.getByRole('button', { name: 'Duplicate ' + invoice.proformaNo, exact: true }).click();
+  await page.getByRole('button', { name: 'More actions for ' + invoice.proformaNo, exact: true }).click();
+  await page.getByRole('button', { name: 'Duplicate', exact: true }).click();
   const duplicated = await waitState(value => value.length === 2);
   assert.ok(duplicated[0].items.every(item => item.itemType === 'spare' || (!item.engineNo && !item.chassisNo)));
   assert.equal(duplicated.find(value => value.id === invoice.id).items[0].engineNo, invoice.items[0].engineNo);

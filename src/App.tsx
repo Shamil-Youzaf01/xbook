@@ -16,7 +16,6 @@ const DocumentStudio = lazy(() => import("./components/DocumentStudio").then(mod
 import { CreateCaseModal } from "./components/CreateCaseModal";
 const DocumentExtractorModal = lazy(() => import("./components/DocumentExtractorModal").then(module => ({ default: module.DocumentExtractorModal })));
 import { ConsigneesView } from "./components/ConsigneesView";
-const CompanyInfoView = lazy(() => import("./components/CompanyInfoView").then(module => ({ default: module.CompanyInfoView })));
 const GeneralSettings = lazy(() => import("./components/GeneralSettings").then(module => ({ default: module.GeneralSettings })));
 import { StageTransitionModal } from "./components/StageTransitionModal";
 import {
@@ -85,7 +84,7 @@ export default function App() {
       DEFAULT_SETTINGS,
       normalizeSettings,
     );
-  const { view, invoiceId, tab: invoiceTab, go } = useWorkspaceRoute();
+  const { view, invoiceId, tab: invoiceTab, settingsTab, go } = useWorkspaceRoute();
   const setInvoiceTab = (tab: InvoiceTab) => go('invoices', invoiceId, tab);
   const [creating, setCreating] = useState(false);
   const [extracting, setExtracting] = useState(false);
@@ -395,18 +394,8 @@ export default function App() {
                   const parent = cases.find((c) => c.id === id);
                   if (!parent) return;
                   const workflowId = parent.workflowId || parent.id;
-                  if (
-                    confirm(
-                      "Delete this Proforma and all linked Customs and Final documents? This cannot be undone.",
-                    )
-                  ) {
-                    setCases(
-                      cases.filter(
-                        (c) => (c.workflowId || c.id) !== workflowId,
-                      ),
-                    );
-                    toast.success("Proforma workflow deleted.");
-                  }
+                  setCases(previous => previous.filter(c => (c.workflowId || c.id) !== workflowId));
+                  toast.success("Invoice workflow deleted.");
                 }}
                 onClone={(id) => {
                   const original = cases.find((c) => c.id === id);
@@ -565,11 +554,17 @@ export default function App() {
           {view === "consignees" && (
             <ConsigneesView consignees={consignees} onSave={setConsignees} />
           )}
-          {view === "company" && (
-            <CompanyInfoView company={company} onSave={setCompany} />
-          )}
           {view === "general" && (
             <GeneralSettings
+              key={settingsTab}
+              tab={settingsTab}
+              onTabChange={tab => {
+                if (!confirmNavigation()) return;
+                go("general", null, "items", tab);
+                requestAnimationFrame(() => document.getElementById(`settings-tab-${tab}`)?.focus({ preventScroll: true }));
+              }}
+              company={company}
+              onSaveCompany={setCompany}
               settings={settings}
               onSave={setSettings}
               cases={cases}
