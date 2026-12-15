@@ -30,13 +30,11 @@ try {
   const waitState = async predicate => { for (let attempt = 0; attempt < 40; attempt++) { const value = await state(); if (predicate(value)) return value; await page.waitForTimeout(150); } throw new Error('Expected cloud state was not saved'); };
   await page.goto(base);
   await page.getByRole('button', { name: 'Open ' + invoice.proformaNo, exact: true }).click();
-  await page.getByRole('button', { name: 'Install app', exact: true }).click();
-  await page.getByRole('heading', { name: 'Xbook on your home screen' }).waitFor();
-  await page.getByRole('button', { name: 'Close installation help' }).click();
+  assert.equal(await page.getByRole('button', { name: 'Install app', exact: true }).count(), 0);
   const manifest = await (await context.request.get(base + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone'); assert.equal(manifest.prefer_related_applications, false);
   await page.evaluate(() => navigator.serviceWorker.ready);
-  console.log('PASS installable app: standalone manifest, install help and service worker.');
+  console.log('PASS installable app: standalone manifest and service worker without a header install button.');
 
   // Retry a failed save without losing the in-memory edit.
   const endpoint = `**/api/state/${key}`;

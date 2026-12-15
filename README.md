@@ -15,7 +15,7 @@ RC scanning runs locally in the browser with Tesseract. Worker, WASM, and Englis
 
 ## Everyday workflow and mobile app
 
-Xbook can be installed directly from its HTTPS address, without Google Play or the App Store. Click **Install app** for device-specific instructions. On Android Chrome, use the browser menu > Install app / Add to Home screen. On iPhone Safari, use Share > Add to Home Screen, enabling Open as Web App when offered. Both use the same cloud account and database. This is an installable web app, not a separate APK.
+Xbook can be installed directly from its HTTPS address, without Google Play or the App Store. On Android Chrome, use the browser menu > Install app / Add to Home screen. On iPhone Safari, use Share > Add to Home Screen, enabling Open as Web App when offered. Both use the same cloud account and database. This is an installable web app, not a separate APK.
 
 An internet connection is needed to open and save cloud records. The service worker provides a reconnect screen; it never caches API responses, RC documents or invoice records. Pending edits stay in memory in the open tab, with Retry and online reconnection support. Do not close a tab that reports unsaved changes. This is not offline invoice storage.
 

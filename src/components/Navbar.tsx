@@ -1,6 +1,5 @@
 import { confirmNavigation } from '../utils/storage';
 import { CloudSaveStatus } from './CloudSaveStatus';
-import { InstallApp } from './InstallApp';
 import { ChevronDown, ChevronRight, LogOut, Menu, UserRound } from 'lucide-react';
 import type { AppView } from '../types/exportTypes';
 import { NAV_ITEMS } from './Sidebar';
@@ -24,7 +23,6 @@ export function Navbar({ activeView, record, navigationOpen, onToggleSidebar, on
       {record ? <><a href={registerUrl()} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate('invoices'); } }}>Invoices</a><ChevronRight size={14} /><span aria-current="page">{record}</span></> : <span aria-current="page">{label}</span>}
     </nav>
     <CloudSaveStatus />
-    <InstallApp />
     <details className="workspace-profile" onKeyDown={event => {
       if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); }
     }}>

@@ -1,7 +1,7 @@
 import { catalogColours, findCatalogItem, uniqueColours } from '../utils/catalogItems';
 import { refreshCatalogCodes } from '../utils/catalogCodes';
 import { validateEngineNumber, normalizeEngineType } from '../utils/engineValidation';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2, Package, X } from 'lucide-react';
 import { CatalogItem, ExportCase, ExportItem, VehicleItem, isVehicleItem } from '../types/exportTypes';
 import { calculateCaseSummary, calculateItemAmounts, formatCurrency, formatWeight } from '../utils/calculations';
@@ -46,11 +46,12 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
   const [bulkRate, setBulkRate] = useState('');
   const [bulkFreight, setBulkFreight] = useState('');
   const lineCount = useRef(currentCase.items.length);
+  const table = useRef<HTMLTableElement>(null);
   useEffect(() => {
     if (currentCase.items.length > lineCount.current) {
-      const inputs = document.querySelectorAll<HTMLInputElement>('.entry-table tbody tr:last-child input');
-      inputs[0]?.focus();
-      document.querySelector('.entry-table tbody tr:last-child')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      const row = table.current?.querySelectorAll<HTMLTableRowElement>('.entry-item').item(currentCase.items.length - 1);
+      row?.querySelector<HTMLButtonElement>('.line-name')?.focus({ preventScroll: true });
+      row?.scrollIntoView({ block: 'nearest' });
     }
     lineCount.current = currentCase.items.length;
   }, [currentCase.items.length]);
@@ -84,23 +85,109 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
   }
   return <div className="page-content">
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
-    {locked && <div role="status" className="info-panel mb-5 lock-panel"><span><strong>Issued document set.</strong> Start a corrected draft to make changes while keeping earlier versions intact.</span><span className="muted">Use ?Create corrected draft? above to edit.</span></div>}
+    {locked && <div role="status" className="info-panel mb-5 lock-panel"><span><strong>Issued document set.</strong> Start a corrected draft to make changes while keeping earlier versions intact.</span><span className="muted">Use Create corrected draft above to edit.</span></div>}
     {!locked && changedCodes > 0 && <div className="info-panel mb-5 lock-panel"><span>Saved items have different HS / HSN codes for {changedCodes} invoice line{changedCodes === 1 ? '' : 's'}. Update this invoice to use those codes.</span><button type="button" className="secondary-button" onClick={() => onUpdateItems(refreshedCodes)}>Update codes from saved items</button></div>}
     {(duplicates.duplicateChassis || duplicates.duplicateEngine) && <p role="alert" className="info-panel mb-5">{duplicates.message} Review the chassis and engine numbers before printing.</p>}
     {!locked && selected.length > 0 && <div className="bulk-edit-bar"><strong>{selected.length} lines selected</strong><FormField label="Apply unit rate" type="number" min={0} value={bulkRate} onChange={setBulkRate} /><FormField label="Apply line freight" type="number" min={0} value={bulkFreight} onChange={setBulkFreight} /><button className="secondary-button" type="button" disabled={(!bulkRate && !bulkFreight) || [bulkRate, bulkFreight].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0))} onClick={() => { const patch = { ...(bulkRate !== '' ? { unitRate: Number(bulkRate) } : {}), ...(bulkFreight !== '' ? { freight: Number(bulkFreight) } : {}) }; onUpdateItems(currentCase.items.map(item => selected.includes(item.id) ? { ...item, ...patch, amount: item.units * (patch.unitRate ?? item.unitRate), missingFields: item.missingFields?.filter(field => !(field in patch)) } : item)); setSelected([]); setBulkRate(''); setBulkFreight(''); }}>Apply to {selected.length} lines</button><button className="text-button" onClick={() => setSelected([])}>Cancel</button><p className="muted">Only the selected fields change; saved product defaults stay the same.</p></div>}
-    <div className="surface"><div className="table-toolbar"><h2 className="font-semibold text-sm">Invoice line items</h2><span className="muted">{locked ? 'Read-only after Customs documents are created' : 'Changes are saved to this invoice'}</span></div><div className="overflow-x-auto"><table className="data-table entry-table"><thead><tr><th>Product / shipment details</th><th>Quantity / boxes</th><th>Weight per unit (kg)<span className="weight-column-hint">Net / gross</span></th><th>Unit rate</th><th>Freight</th><th>Amount</th>{!locked && <th className="line-actions-heading"><span className="sr-only">Actions</span></th>}</tr></thead><tbody>{currentCase.items.map((item, index) => <tr key={item.id}>
-      <td data-label="Product"><div className="line-product"><span className="line-number">{index + 1}</span>{!locked && <input type="checkbox" aria-label={`Select line ${index + 1}`} checked={selected.includes(item.id)} onChange={event => setSelected(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />}<button disabled={locked} className="line-name" title={isVehicleItem(item) ? item.modelName : item.description} onClick={() => setDraft(isVehicleItem(item) ? { ...item, ...splitEngineDetails(item.cc, item.engineType) } : { ...item })}>{isVehicleItem(item) ? item.modelName || 'Unnamed vehicle draft' : item.description || 'Unnamed spare draft'}</button></div>
-      <div className="line-draft-meta"><span className="status-badge">{item.isVerified === false || item.missingFields?.length ? 'Draft - needs review' : 'Details complete'}</span>{!locked ? <LineInput value={item.hsCode || ''} label={`HS line ${index + 1}`} onSave={value => patchLine(item, { hsCode: value })} /> : <span>HS {item.hsCode}</span>}{!locked ? <LineInput value={item.hsnCode} label={`HSN line ${index + 1}`} onSave={value => patchLine(item, { hsnCode: value })} /> : <span>HSN {item.hsnCode}</span>}</div>{isVehicleItem(item) && <div className="vehicle-entry">
-        {locked ? <span>{[item.chassisNo, item.engineNo, item.colour].filter(Boolean).join(' / ')}</span> : <>
-        <LineInput value={item.chassisNo} label={`Chassis line ${index + 1}`} onSave={value => patchLine(item, { chassisNo: value.toUpperCase() })} />
-        <LineInput value={item.engineNo} label={`Engine number line ${index + 1}`} onSave={value => patchLine(item, { engineNo: value.toUpperCase() })} />
-        <select className="line-input" aria-label={`Colour line ${index + 1}`} value={item.colour} onChange={event => changeColour(item, event.target.value)}><option value="">Select colour</option>{coloursFor(item).map(c => <option key={c} value={c}>{c}</option>)}<option value="__new__">+ New colour</option></select>
-        </>}
-      </div>}</td>
-      <td data-label="Quantity">{locked ? item.units : <LineInput numeric min={1} value={item.units} label={`Quantity line ${index + 1}`} onSave={value => patchLine(item, { units: Number(value) })} />}{!isVehicleItem(item) && <label className="line-subfield"><span>Boxes</span>{locked ? item.boxCount : <LineInput numeric value={item.boxCount} label={`Boxes line ${index + 1}`} onSave={value => patchLine(item, { boxCount: Number(value) })} />}</label>}</td>
-      <td data-label="Weight per unit (kg)"><div className="weight-entry">{(['netWeight', 'grossWeight'] as const).map(key => locked ? <span key={key}>{formatWeight(item[key])}</span> : <LineInput key={key} numeric value={item.missingFields?.includes(key) ? '' : item[key]} label={`${key === 'netWeight' ? 'Net' : 'Gross'} weight line ${index + 1}`} onSave={value => patchLine(item, { [key]: Number(value) })} />)}</div></td>
-      {(['unitRate', 'freight'] as const).map(key => <td key={key} data-label={key === 'unitRate' ? 'Unit rate' : 'Freight'}>{locked ? money(item[key]) : <LineInput numeric value={item.missingFields?.includes(key) ? '' : item[key]} label={`${key === 'unitRate' ? 'Rate' : 'Freight'} line ${index + 1}`} onSave={value => patchLine(item, { [key]: Number(value) })} />}</td>)}
-      <td data-label="Amount" className="tabular-nums font-semibold"><span className="line-amount">{money(calculateItemAmounts(item).amount)}</span></td>{!locked && <td className="line-actions-cell"><div className="row-actions"><button title="Edit all details" aria-label={`Edit line ${item.id}`} onClick={() => setDraft(isVehicleItem(item) ? { ...item, ...splitEngineDetails(item.cc, item.engineType) } : { ...item })}><Pencil size={16} /></button><button title="Remove line" aria-label={`Remove line ${item.id}`} onClick={() => { if (confirm('Remove this item from the invoice?')) onUpdateItems(currentCase.items.filter(c => c.id !== item.id)); }}><Trash2 size={16} /></button></div></td>}</tr>)}</tbody></table></div>
+    <div className="surface">
+      <div className="table-toolbar">
+        <h2 id="invoice-lines-title" className="font-semibold text-sm">Invoice line items</h2>
+        <span className="muted">{locked ? 'Read-only after Customs documents are created' : 'Changes are saved to this invoice'}</span>
+      </div>
+      {currentCase.items.length > 0 && <div className="entry-table-wrap">
+        <table ref={table} className="data-table entry-table" aria-labelledby="invoice-lines-title">
+          <colgroup>
+            <col className="entry-item-col" />
+            <col className="entry-count-col" /><col className="entry-count-col" />
+            <col className="entry-weight-col" /><col className="entry-weight-col" />
+            <col className="entry-money-col" /><col className="entry-money-col" />
+            <col className="entry-amount-col" />
+            {!locked && <col className="entry-actions-col" />}
+          </colgroup>
+          <thead><tr>
+            <th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Boxes</th>
+            <th scope="col">Net (kg)</th><th scope="col">Gross (kg)</th>
+            <th scope="col">Unit rate</th><th scope="col">Freight</th><th scope="col">Amount</th>
+            {!locked && <th scope="col"><span className="sr-only">Actions</span></th>}
+          </tr></thead>
+          <tbody>{currentCase.items.map((item, index) => {
+            const line = index + 1;
+            const vehicle = isVehicleItem(item);
+            const name = (vehicle ? item.modelName : item.description) || (vehicle ? 'Unnamed vehicle draft' : 'Unnamed spare draft');
+            const needsReview = item.isVerified === false || Boolean(item.missingFields?.length);
+            const edit = () => setDraft(vehicle ? { ...item, ...splitEngineDetails(item.cc, item.engineType) } : { ...item });
+            return <Fragment key={item.id}>
+              <tr className="entry-item">
+                <th scope="row" className="entry-item-name">
+                  <div className="line-product">
+                    <span className="line-number">{line}</span>
+                    {!locked && <input type="checkbox" aria-label={`Select line ${line}`} checked={selected.includes(item.id)}
+                      onChange={event => setSelected(previous => event.target.checked ? [...previous, item.id] : previous.filter(id => id !== item.id))} />}
+                    {locked ? <span className="line-name">{name}</span> : <button type="button" className="line-name" onClick={edit}>{name}</button>}
+                  </div>
+                  {needsReview && <span className="status-badge entry-review">Needs review</span>}
+                </th>
+                <td data-label="Qty">
+                  {locked ? <span className="entry-value">{item.units}</span> : <LineInput numeric min={1} value={item.units}
+                    label={`Quantity line ${line}`} onSave={value => patchLine(item, { units: Number(value) })} />}
+                </td>
+                <td data-label="Boxes">
+                  {vehicle ? <span className="entry-value entry-na">—</span> : locked
+                    ? <span className="entry-value">{item.boxCount}</span>
+                    : <LineInput numeric value={item.boxCount} label={`Boxes line ${line}`} onSave={value => patchLine(item, { boxCount: Number(value) })} />}
+                </td>
+                {([
+                  ['netWeight', 'Net (kg)', 'Net weight'], ['grossWeight', 'Gross (kg)', 'Gross weight'],
+                  ['unitRate', 'Unit rate', 'Rate'], ['freight', 'Freight', 'Freight'],
+                ] as const).map(([key, title, label]) => <td key={key} data-label={title}>
+                  {locked ? <span className="entry-value">{key === 'netWeight' || key === 'grossWeight' ? formatWeight(item[key]) : money(item[key])}</span>
+                    : <LineInput numeric value={item.missingFields?.includes(key) ? '' : item[key]}
+                      label={`${label} line ${line}`} onSave={value => patchLine(item, { [key]: Number(value) })} />}
+                </td>)}
+                <td data-label="Amount" className="entry-amount"><span className="entry-value">{money(calculateItemAmounts(item).amount)}</span></td>
+                {!locked && <td className="line-actions-cell"><div className="row-actions">
+                  <button type="button" title="Edit all details" aria-label={`Edit line ${item.id}`} onClick={edit}><Pencil size={16} /></button>
+                  <button type="button" title="Remove line" aria-label={`Remove line ${item.id}`} onClick={() => {
+                    if (confirm('Remove this item from the invoice?')) onUpdateItems(currentCase.items.filter(other => other.id !== item.id));
+                  }}><Trash2 size={16} /></button>
+                </div></td>}
+              </tr>
+              <tr className="entry-detail-row">
+                <td colSpan={locked ? 8 : 9}>
+                  <div className={`entry-details ${vehicle ? 'entry-vehicle-details' : ''}`} aria-label={`Details for line ${line}`}>
+                    <label className="entry-detail-field"><span>HS code</span>
+                      {locked ? <span>{item.hsCode || '—'}</span> : <LineInput value={item.hsCode || ''}
+                        label={`HS line ${line}`} onSave={value => patchLine(item, { hsCode: value })} />}
+                    </label>
+                    <label className="entry-detail-field"><span>HSN code</span>
+                      {locked ? <span>{item.hsnCode || '—'}</span> : <LineInput value={item.hsnCode}
+                        label={`HSN line ${line}`} onSave={value => patchLine(item, { hsnCode: value })} />}
+                    </label>
+                    {vehicle && <>
+                      <label className="entry-detail-field"><span>Chassis number</span>
+                        {locked ? <span>{item.chassisNo || '—'}</span> : <LineInput value={item.chassisNo}
+                          label={`Chassis line ${line}`} onSave={value => patchLine(item, { chassisNo: value.toUpperCase() })} />}
+                      </label>
+                      <label className="entry-detail-field"><span>Engine number</span>
+                        {locked ? <span>{item.engineNo || '—'}</span> : <LineInput value={item.engineNo}
+                          label={`Engine number line ${line}`} onSave={value => patchLine(item, { engineNo: value.toUpperCase() })} />}
+                      </label>
+                      <label className="entry-detail-field entry-detail-colour"><span>Colour</span>
+                        {locked ? <span>{item.colour || '—'}</span> : <select className="line-input" aria-label={`Colour line ${line}`}
+                          value={item.colour} onChange={event => changeColour(item, event.target.value)}>
+                          <option value="">Select colour</option>
+                          {coloursFor(item).map(colour => <option key={colour} value={colour}>{colour}</option>)}
+                          <option value="__new__">+ New colour</option>
+                        </select>}
+                      </label>
+                    </>}
+                  </div>
+                </td>
+              </tr>
+            </Fragment>;
+          })}</tbody>
+        </table>
+      </div>}
       {!currentCase.items.length && <div className="empty-state"><Package size={30} /><h3>No line items yet</h3><p>Choose a saved item above to start the invoice.</p><button className="secondary-button" onClick={onNavigateToCatalog}>Manage saved items</button></div>}
     </div>
     {!locked && draft && <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="line-item-title" onSubmit={e => { e.preventDefault();  if (isVehicleItem(draft) && draft.colour.trim()) onSaveColour(draft, draft.colour.trim()); onUpdateItems(currentCase.items.map(item => item.id === draft.id ? { ...draft, ...(isVehicleItem(draft) ? { ...splitEngineDetails(draft.cc, draft.engineType), colour: draft.colour.trim() } : {}), amount: Math.round(draft.units * draft.unitRate * 100) / 100, isVerified: draft.isVerified !== false && !draftErrors.length } : item)); setDraft(null); }}>

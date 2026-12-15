@@ -41,7 +41,7 @@ try {
   assert.equal(await page.getByLabel('Boxes line 2', { exact: true }).inputValue(), '1');
   await page.getByLabel('Boxes line 2', { exact: true }).fill('4');
   await page.getByLabel('Boxes line 2', { exact: true }).press('Tab');
-  assert.match(await page.locator('.entry-table tbody tr').nth(1).textContent(), /720/);
+  assert.match(await page.locator('.entry-table .entry-item').nth(1).textContent(), /720/);
   await page.getByLabel('Colour line 1', { exact: true }).selectOption('Red');
   await button('Edit line ' + bike.id).click();
   const colourField = page.getByRole('combobox', { name: 'Colour', exact: true });
@@ -51,12 +51,27 @@ try {
   await page.getByLabel('Engine type', { exact: true }).selectOption('DIESEL ENGINE');
   await button('Save line item').click();
   assert.equal(await page.getByLabel('Colour line 1', { exact: true }).inputValue(), 'Copper');
+  const entryTable = page.getByRole('table', { name: 'Invoice line items' });
+  assert.deepEqual(await entryTable.getByRole('columnheader').allTextContents(),
+    ['Item', 'Qty', 'Boxes', 'Net (kg)', 'Gross (kg)', 'Unit rate', 'Freight', 'Amount', 'Actions']);
+  const desktopGeometry = await entryTable.evaluate(table => {
+    const cells = [...table.querySelectorAll('.entry-item')].map(row => [...row.querySelectorAll('td')]);
+    return {
+      firstRowControlTops: [...cells[0][0].parentElement.querySelectorAll('td .line-input')].map(input => input.getBoundingClientRect().top),
+      qtyLefts: cells.map(row => row[0].getBoundingClientRect().left),
+      detailsWidth: table.querySelector('.entry-detail-row td').getBoundingClientRect().width,
+      tableWidth: table.getBoundingClientRect().width,
+    };
+  });
+  assert.ok(new Set(desktopGeometry.firstRowControlTops).size === 1);
+  assert.ok(new Set(desktopGeometry.qtyLefts).size === 1);
+  assert.ok(Math.abs(desktopGeometry.tableWidth - desktopGeometry.detailsWidth) <= 1);
   await page.screenshot({ path: path.join(dir, 'invoice-desktop.png') });
   const itemSelect = page.getByRole('combobox', { name: 'Saved item' });
   assert.ok(await button('Add item').isDisabled());
   await itemSelect.selectOption(catalog[1].id);
   await button('Add item').click();
-  assert.equal(await page.locator('.entry-table tbody tr').count(), 3);
+  assert.equal(await page.locator('.entry-table .entry-item').count(), 3);
   await itemSelect.selectOption(catalog[0].id);
   await button('Add item').click();
   assert.equal(await itemSelect.inputValue(), catalog[0].id);
@@ -102,6 +117,18 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   if (!(await page.locator('.sidebar').evaluate(el => el.classList.contains('is-collapsed')))) await page.getByRole('button', { name: 'Close navigation menu', exact: true }).click();
   await page.waitForTimeout(250);
+  const mobileQuantity = await page.getByLabel('Quantity line 1', { exact: true }).boundingBox();
+  const mobileBoxes = await page.locator('.entry-item').first().locator('td[data-label="Boxes"]').boundingBox();
+  assert.ok(Math.abs(mobileQuantity.x + mobileQuantity.width - mobileBoxes.x) <= 16);
+  const mobileTable = await page.locator('.entry-table-wrap').evaluate(el => {
+    const right = el.getBoundingClientRect().right;
+    return {
+      scroll: el.scrollWidth, width: el.clientWidth,
+      overflow: [...el.querySelectorAll('*')].filter(node => node.getBoundingClientRect().right > right + 1).slice(0, 8).map(node => [node.tagName, node.className, node.getBoundingClientRect().right - right]),
+    };
+  });
+  assert.ok(mobileTable.scroll <= mobileTable.width + 1, JSON.stringify(mobileTable));
+  await page.locator('.entry-item').first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(dir, 'invoice-mobile.png') });
   assert.ok(await page.locator('.app-viewport').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   assert.deepEqual(errors, []);
