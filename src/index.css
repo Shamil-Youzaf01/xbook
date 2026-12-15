@@ -107,8 +107,6 @@
 .invoice-tabs { display: flex; padding: 0 32px; gap: 28px; border-bottom: 1px solid #e4e4e7; }
 .invoice-tabs button { font-size: 12px; padding: 12px 0; border-bottom: 2px solid transparent; color: #71717a; }
 .invoice-tabs button.active { border-bottom-color: #4f46e5; color: #4f46e5; font-weight: 600; }
-.invoice-item-actions { padding: 24px 32px 0; display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
-.invoice-item-actions p { color: #71717a; font-size: 12px; }
 .line-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid #e4e4e7; border-radius: 10px; background: #fff; margin-bottom: 24px; }
 .line-summary > div { padding: 20px; }
 .line-summary > div + div { border-left: 1px solid #e4e4e7; }
@@ -365,9 +363,6 @@
   .invoice-tabs { padding: 0 12px; gap: 22px; overflow-x: auto; scrollbar-width: none; }
   .invoice-tabs::-webkit-scrollbar { display: none; }
   .invoice-tabs button { min-height: 44px; flex: 0 0 auto; }
-  .invoice-item-actions { padding: 16px 12px 0; align-items: stretch; flex-direction: column; }
-  .invoice-item-actions > div { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
-  .invoice-item-actions button { min-height: 44px; }
   .activity-list time { display: none; }
   .section-heading { flex-wrap: wrap; }
   .modal-backdrop { padding: 0; align-items: flex-end; }
@@ -400,7 +395,7 @@
 
 @media (max-width: 480px) {
   .summary-cards { grid-template-columns: 1fr; }
-  .invoice-item-actions > div, .document-download-actions { grid-template-columns: 1fr; }
+  .document-download-actions { grid-template-columns: 1fr; }
   .form-actions { flex-direction: column-reverse; width: 100%; }
   .form-actions > button { width: 100%; }
   .filter-tabs { max-width: 100%; flex-wrap: nowrap; overflow-x: auto; }
@@ -473,7 +468,6 @@
   .workflow-progress button.active > span { background: #147d47; color: #fff; }
   .invoice-tabs { background: white; border-color: #dce5df; }
   .invoice-tabs button.active { color: #147d47; border-color: #147d47; }
-  .invoice-item-actions { margin: 20px 32px 0; padding: 14px 18px; border-radius: 6px; background: #e6f0e9; }
   .line-summary { border: 0; background: transparent; gap: 16px; margin-bottom: 22px; }
   .line-summary > div { border: 1px solid #dce5df; border-radius: 7px; background: #fff; padding: 18px 22px; }
   .line-summary > div + div { border-left: 1px solid #dce5df; }
@@ -517,9 +511,6 @@
   .weight-entry { display: flex; gap: 5px; margin-top: 5px; }
   .line-subfield { display: flex; gap: 4px; align-items: center; margin-top: 7px; font-size: 10px; color: #637d6c; }
   .line-subfield .line-input { width: 65px; }
-  .add-invoice-line { display: flex; align-items: center; gap: 9px; width: 100%; padding: 18px 22px; text-align: left; color: #147d47; font-weight: 650; border-top: 1px solid #dce5df; background: #f4faf5; }
-  .add-invoice-line:hover { background: #e7f4e9; }
-  .add-invoice-line span { margin-left: auto; color: #7d9484; font-size: 11px; font-weight: 400; }
   .catalog-tools { display: flex; gap: 8px; flex-wrap: wrap; }
   .catalog-picker button { padding: 12px; border-radius: 4px; min-height: 42px; }
   .catalog-picker button:hover { background: #edf7ef; color: #147d47; }
@@ -532,10 +523,8 @@
   .catalog-tools { width: 100%; }
   .catalog-tools button { flex: 1; padding: 10px; }
   .invoice-heading { padding: 20px 12px; }
-  .invoice-item-actions { margin: 14px 12px 0; flex-wrap: wrap; }
   .line-summary { gap: 8px; }
   .line-summary > div { padding: 14px; }
-  .add-invoice-line span { display: none; }
   .modal-card { padding: 20px 16px; border-radius: 16px 16px 0 0; }
 }
 

@@ -1,4 +1,4 @@
-import { FileText, Package, Users, Building2, Settings2, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { FileText, Package, Users, Building2, Settings2, X } from 'lucide-react';
 import { AppView } from '../types/exportTypes';
 
 export const NAV_ITEMS = [
@@ -12,9 +12,13 @@ export const NAV_ITEMS = [
 export function Sidebar({ activeView, onNavigate, collapsed, onToggle, appName }: {
   activeView: AppView; onNavigate: (view: AppView) => void; collapsed: boolean; onToggle: () => void; appName: string;
 }) {
-  return <aside className={`sidebar no-print ${collapsed ? 'is-collapsed' : ''}`}>
+  return <aside id="workspace-navigation" className={`sidebar no-print ${collapsed ? 'is-collapsed' : ''}`}>
     <div className="brand"><div className="brand-mark"><img src="/icons/xbook-sidebar-logo-512.png" alt="" /></div>{!collapsed && <div><strong>{appName}</strong><span>Invoicing workspace</span></div>}</div>
-    <nav aria-label="Main navigation">{NAV_ITEMS.map(({ id, label, icon: Icon }) => <button key={id} onClick={() => onNavigate(id)} title={label} aria-current={activeView === id ? 'page' : undefined} className={activeView === id ? 'active' : ''}><Icon size={19} />{!collapsed && <span>{label}</span>}</button>)}</nav>
-    <button className="sidebar-collapse" onClick={onToggle} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <PanelLeftOpen size={18} /> : <><PanelLeftClose size={18} /><span>Collapse sidebar</span></>}</button>
+    <nav aria-label="Main navigation">
+      {NAV_ITEMS.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-label={label}
+        aria-current={activeView === id ? 'page' : undefined} className={activeView === id ? 'active' : ''}
+        onClick={() => onNavigate(id)}><Icon size={18} /><span>{label}</span></button>)}
+    </nav>
+    <button type="button" className="sidebar-collapse drawer-close" onClick={onToggle} aria-label="Close navigation menu"><X size={18} />Close menu</button>
   </aside>;
 }

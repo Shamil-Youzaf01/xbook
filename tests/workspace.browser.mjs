@@ -111,6 +111,7 @@ try {
   const approvedCustoms = { ...approvedProforma, id: 'approved-customs', sourceInvoiceId: approvedProforma.id, stage: 'CUSTOMS', lcDetails: { lcNo: 'ARCHIVE-LC', lcDate: '01-12-2026' } };
   await context.request.put(`${base}/api/state/${key}`, { data: { value: [approvedProforma, approvedCustoms, ...records] } });
   await page.reload();
+  await page.getByRole('button', { name: 'All invoices', exact: true }).click();
   await page.getByRole('button', { name: 'Open 099-26-27', exact: true }).click();
   await page.getByRole('button', { name: 'Create corrected draft', exact: true }).click();
   const corrected = await waitState(value => value.length === records.length + 3);

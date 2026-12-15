@@ -137,3 +137,9 @@ npm start
 ```
 
 Then run `npm run test:browser`. Set `APP_TEST_URL` to test another local URL. These tests use a fresh browser context, create their own records, and leave your browser's saved invoices untouched.
+
+
+## Product design and regression checks
+The implemented design foundation, navigation audit, architecture decisions and verification results are documented in [docs/REDESIGN.md](docs/REDESIGN.md). Workspace styles use five foundational tokens in `src/styles/tokens.css`; document stationery remains independent.
+
+After `npm run build`, run `node --import tsx tests/redesign.browser.mjs` for module screenshots and responsive/keyboard checks against a temporary database. Run `node scripts/run-browser-check.mjs tests/documents.browser.mjs` or `tests/lists.browser.mjs` for isolated export and list checks. These commands require a supported local Chromium/Chrome/Edge executable. Screenshots are written to `artifacts/redesign/` using synthetic records.

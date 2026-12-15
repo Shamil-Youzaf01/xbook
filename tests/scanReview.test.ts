@@ -20,6 +20,9 @@ test('explicit saved-product selection fills commercial defaults, preserving RC 
   const product = { ...INITIAL_CATALOG[0], hsCode: '001234', hsnCode: '00871130', defaultNetWeight: 200, defaultRate: 1250, defaultFreight: 40 };
   const matched = applyCatalog(group, product);
   assert.equal(matched.vehicle.chassisNo, group.vehicle.chassisNo);
+  assert.equal(matched.vehicle.colour, '');
+  const coloured = applyCatalog({ ...group, vehicle: { ...group.vehicle, colour: 'Red' } }, product);
+  assert.equal(coloured.vehicle.colour, 'Red');
   assert.equal(matched.vehicle.engineNo, group.vehicle.engineNo);
   assert.equal(matched.vehicle.netWeight, 187);
   assert.equal(matched.vehicle.unitRate, 1250);

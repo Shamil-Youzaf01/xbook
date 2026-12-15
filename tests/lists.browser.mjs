@@ -24,6 +24,7 @@ const log = message => console.log('PASS ' + message);
 const waitForClosed = async row => { await row.locator('.invoice-actions-default').waitFor(); await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await row.locator('.invoice-actions-default').elementHandle()); };
 const waitForOpen = async row => { await page.waitForFunction(el => getComputedStyle(el).opacity === '1', await row.locator('.invoice-actions-delete').elementHandle()); };
 async function drag(row, dx, dy = 0, fromLink = false) {
+  await row.locator(fromLink ? '.invoice-link' : '.invoice-consignee').scrollIntoViewIfNeeded();
   const target = await row.locator(fromLink ? '.invoice-link' : '.invoice-consignee').boundingBox();
   const bounds = await row.boundingBox();
   const x = fromLink ? target.x + target.width / 2 : bounds.x + Math.min(180, bounds.width * .55);
@@ -65,14 +66,14 @@ try {
   await page.getByLabel('Bank / buyer name', { exact: true }).fill('QA INTERNATIONAL BANK');
   await button('Save consignee').click();
   assert.equal(await page.locator('.consignee-table tbody tr').count(), originalCount + 1);
-  await page.getByRole('textbox', { name: 'Search consignees' }).fill('QA INTERNATIONAL BANK');
+  await page.getByRole('searchbox', { name: 'Search consignees' }).fill('QA INTERNATIONAL BANK');
   assert.equal(await page.locator('.consignee-table tbody tr').count(), 1);
   assert.match(await page.locator('.directory-count').textContent(), /1 of/);
   await button('Edit QA EXPORT & LOGISTICS INTERNATIONAL').click();
   await page.getByLabel('Company / consignee name', { exact: false }).fill('QA EXPORT & LOGISTICS UPDATED');
   await button('Save consignee').click();
   assert.equal(await page.locator('.consignee-name strong').textContent(), 'QA EXPORT & LOGISTICS UPDATED');
-  await page.getByRole('textbox', { name: 'Search consignees' }).fill('no-such-customer-xyz');
+  await page.getByRole('searchbox', { name: 'Search consignees' }).fill('no-such-customer-xyz');
   await page.getByRole('heading', { name: 'No matching consignees' }).waitFor();
   await button('Clear search').click();
   assert.equal(await page.locator('.consignee-table tbody tr').count(), originalCount + 1);
@@ -91,8 +92,9 @@ try {
     await nav('Invoices');
     const row = page.locator('.proforma-list tbody tr').first();
     const count = await page.locator('.proforma-list tbody tr').count();
-    const amount = await row.locator('.invoice-list-amount').boundingBox();
     const more = row.locator('.invoice-actions-default button').last();
+    await more.scrollIntoViewIfNeeded();
+    const amount = await row.locator('.invoice-list-amount').boundingBox();
     await more.click(); await waitForOpen(row);
     await checkDeleteAlignment(row, viewport);
     const amountAfter = await row.locator('.invoice-list-amount').boundingBox();
@@ -109,7 +111,7 @@ try {
     await drag(row, -15); await waitForClosed(row);
     await drag(row, 4, 60); await waitForClosed(row);
     await more.click(); await waitForOpen(row);
-    await page.getByRole('textbox', { name: 'Search invoices' }).click(); await waitForClosed(row);
+    await page.getByRole('searchbox', { name: 'Search invoices' }).click(); await waitForClosed(row);
 
     await more.click(); await waitForOpen(row);
     const second=page.locator('.proforma-list tbody tr').nth(1);

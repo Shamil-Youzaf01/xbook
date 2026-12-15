@@ -1,0 +1,15 @@
+:root {
+  --brand: #176447;
+  --background: #f6f7f6;
+  --surface: #ffffff;
+  --text: #202c27;
+  --border: #dce2de;
+  --brand-hover: color-mix(in srgb, var(--brand), black 15%);
+  --brand-subtle: color-mix(in srgb, var(--brand) 7%, var(--surface));
+  --muted: color-mix(in srgb, var(--text) 72%, var(--surface));
+  --success: #226749; --warning: #855b13; --error: #ae302d;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
+  --space-12: 48px; --space-16: 64px;
+  --radius: 6px; --text-small: 12px; --text-body: 14px;
+}

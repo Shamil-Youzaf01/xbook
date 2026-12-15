@@ -12,7 +12,7 @@ export function reportEditorDirty(key: string, dirty: boolean) {
   if (dirty) { dirtyEditors.add(key); reportSync(`editor:${key}`, 'editing'); }
   else { dirtyEditors.delete(key); syncStates.delete(`editor:${key}`); syncListeners.forEach(listener => listener()); }
 }
-export function confirmNavigation() { return !dirtyEditors.size || window.confirm('Invoice details have not been saved. Leave without saving those edits?'); }
+export function confirmNavigation() { return !dirtyEditors.size || window.confirm('This form has unsaved changes. Leave without saving those edits?'); }
 
 export function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -51,6 +51,7 @@ export function useSavedState<T>(key: string, initial: T, normalize?: (value: T)
     let succeeded = false;
     try {
       const response = await fetch(`/api/state/${encodeURIComponent(key)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: sendingValue, revision: revision.current }) });
+      if (response.status === 401) throw new Error('Your session expired. Sign in to Xbook in another tab, then retry here to save your changes.');
       if (response.status === 409) { conflict.current = true; throw new Error('Another device changed this data. Download a backup of your pending work before reloading.'); }
       if (!response.ok) throw new Error('Changes have not reached the cloud. Keep this tab open and retry.');
       revision.current = Number((await response.json()).revision);
@@ -76,10 +77,18 @@ export function useSavedState<T>(key: string, initial: T, normalize?: (value: T)
           if (!migration.ok) throw new Error('Database migration failed.');
           revision.current = Number((await migration.json()).revision) || 1;
         }
-        else throw new Error('Database read failed.');
+        else if (response.status === 401) throw new Error('Your session expired. Sign in to Xbook in another tab, then retry here.');
+        else throw new Error('Could not load your cloud data. Retry the connection; editing is disabled until it loads.');
         localStorage.removeItem(key);
         if (active.current) { ready.current = true; setHydrated(true); setError(''); reportSync(key, 'saved'); }
-      } catch { if (active.current) { setHydrated(true); setError('Could not load your cloud data. Retry the connection; editing is disabled until it loads.'); reportSync(key, 'error'); } }
+      } catch (error) {
+        if (active.current) {
+          setHydrated(true);
+          setError(error instanceof Error && error.message.startsWith('Your session expired.')
+            ? error.message : 'Could not load your cloud data. Retry the connection; editing is disabled until it loads.');
+          reportSync(key, 'error');
+        }
+      }
     }
     void load();
     const retry = () => { if (!ready.current) void load(); else flushRef.current(); };

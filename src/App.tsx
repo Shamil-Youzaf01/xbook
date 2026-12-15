@@ -1,23 +1,24 @@
-import { useEffect, useState } from "react";
+import { catalogColours, findCatalogItem, uniqueColours } from './utils/catalogItems';
+import { LoadingState } from './components/ui/LoadingState';
+import { WorkspaceShell } from './app/WorkspaceShell';
+import { useWorkspaceRoute, type InvoiceTab } from './app/useWorkspaceRoute';
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   ArrowLeft,
   LoaderCircle,
   ScanLine,
-  PackagePlus,
-  X,
+  Plus,
 } from "lucide-react";
-import { Sidebar } from "./components/Sidebar";
-import { Navbar } from "./components/Navbar";
 import { CasesListView } from "./components/CasesListView";
 import { ItemsManager } from "./components/ItemsManager";
 import { ItemCatalogManager } from "./components/ItemCatalogManager";
 import { CaseDetailsEditor } from "./components/CaseDetailsEditor";
-import { DocumentStudio } from "./components/DocumentStudio";
+const DocumentStudio = lazy(() => import("./components/DocumentStudio").then(module => ({ default: module.DocumentStudio })));
 import { CreateCaseModal } from "./components/CreateCaseModal";
-import { DocumentExtractorModal } from "./components/DocumentExtractorModal";
+const DocumentExtractorModal = lazy(() => import("./components/DocumentExtractorModal").then(module => ({ default: module.DocumentExtractorModal })));
 import { ConsigneesView } from "./components/ConsigneesView";
-import { CompanyInfoView } from "./components/CompanyInfoView";
-import { GeneralSettings } from "./components/GeneralSettings";
+const CompanyInfoView = lazy(() => import("./components/CompanyInfoView").then(module => ({ default: module.CompanyInfoView })));
+const GeneralSettings = lazy(() => import("./components/GeneralSettings").then(module => ({ default: module.GeneralSettings })));
 import { StageTransitionModal } from "./components/StageTransitionModal";
 import {
   CatalogItemModal,
@@ -32,6 +33,7 @@ import {
   Consignee,
   ExportCase,
   ExportItem,
+  VehicleItem,
 } from "./types/exportTypes";
 import { INITIAL_DEFAULT_CASES } from "./data/defaultCases";
 import { INITIAL_CATALOG } from "./data/defaultCatalog";
@@ -84,17 +86,14 @@ export default function App() {
       DEFAULT_SETTINGS,
       normalizeSettings,
     );
-  const [view, setView] = useState<AppView>("invoices");
-  const [collapsed, setCollapsed] = useState(() => window.innerWidth < 768);
-  useEffect(() => { const media = window.matchMedia('(max-width: 767px)'); const change = () => setCollapsed(media.matches); media.addEventListener('change', change); return () => media.removeEventListener('change', change); }, []);
-  const [invoiceId, setInvoiceId] = useState<string | null>(null);
-  const [invoiceTab, setInvoiceTab] = useState<
-    "items" | "details" | "documents"
-  >("items");
+  const { view, invoiceId, tab: invoiceTab, go } = useWorkspaceRoute();
+  const setInvoiceTab = (tab: InvoiceTab) => go('invoices', invoiceId, tab);
   const [creating, setCreating] = useState(false);
   const [extracting, setExtracting] = useState(false);
-  const [pickingItem, setPickingItem] = useState(false);
-  const [itemSearch, setItemSearch] = useState("");
+  const [itemSelection, setItemSelection] = useState({ invoiceId: "", itemId: "" });
+  const selectedCatalogItem = itemSelection.invoiceId === invoiceId
+    ? catalog.find(item => item.id === itemSelection.itemId)
+    : undefined;
   const [newCatalogItem, setNewCatalogItem] = useState<CatalogItem | null>(
     null,
   );
@@ -106,6 +105,7 @@ export default function App() {
           (c.workflowId || c.id) === (currentCase.workflowId || currentCase.id),
       )
     : [];
+  const currentIssues = currentCase ? invoiceReadiness(currentCase) : [];
   const nextStage = currentCase?.stage === "PROFORMA" ? "CUSTOMS" : "FINAL";
   const nextDocument = stageDocuments.find((c) => c.stage === nextStage);
   const currentWorkflowId = currentCase
@@ -121,14 +121,12 @@ export default function App() {
     settingsError;
 
   function navigate(next: AppView) {
-    if (!confirmNavigation()) return;
-    setView(next);
+    if (!confirmNavigation()) return false;
+    go(next);
     setExtracting(false);
-    setPickingItem(false);
     setNewCatalogItem(null);
     setCreatingStage(false);
-    if (window.innerWidth < 768) setCollapsed(true);
-    if (next === "invoices") setInvoiceId(null);
+    return true;
   }
   function updateInvoice(
     updated: ExportCase,
@@ -160,20 +158,30 @@ export default function App() {
     updateInvoice({ ...currentCase, items }, "Invoice items updated");
   }
   function unlockItems() {
-    if (!currentCase) return;
+    if (!currentCase || !confirmNavigation()) return;
     const id = crypto.randomUUID();
     const correction: ExportCase = { ...structuredClone(currentCase), ...nextInvoiceNumbers(cases, settings.invoicePrefix), id, workflowId: id, sourceInvoiceId: currentCase.id,
       caseTitle: `Correction of ${currentCase.proformaNo}`, stage: 'PROFORMA', proformaDate: localDate(), commercialInvoiceDate: localDate(),
       lcDetails: { lcNo: '', lcDate: '' }, shippingDetails: { vesselName: '', containerNo: '', blNo: '' },
       items: currentCase.items.map(item => ({ ...item, id: crypto.randomUUID() })), auditLog: [], lastModified: new Date().toISOString() };
-    setCases(previous => [correction, ...previous]); openInvoice(id);
+    setCases(previous => [correction, ...previous]); go('invoices', id);
     toast.info('Corrected draft created. Earlier document sets are unchanged.');
   }
-  function openInvoice(id: string) {
+  function openInvoice(id: string, tab: InvoiceTab = 'items') {
     if (!confirmNavigation()) return;
-    setInvoiceId(id);
-    setInvoiceTab("items");
+    go("invoices", id, tab);
   }
+  function saveVehicleColour(vehicle: VehicleItem, colour: string) {
+    setCatalog(previous => {
+      const product = findCatalogItem(vehicle, previous);
+      if (!product) return previous;
+      const existing = catalogColours(product);
+      const colours = uniqueColours([...existing, colour]);
+      if (colours.length === existing.length) return previous;
+      return previous.map(item => item.id === product.id ? { ...item, colours } : item);
+    });
+  }
+
   function addCatalogItem(item: CatalogItem) {
     if (!currentCase || itemsLocked) return;
     const base = {
@@ -205,13 +213,11 @@ export default function App() {
             registrationMonthYear: "",
             chassisNo: "",
             engineNo: "",
-            colour: item.defaultColour || "",
+            colour: "",
             ...splitEngineDetails(item.cc, item.engineType),
             isVerified: false,
           };
     updateItems([...currentCase.items, line]);
-    setPickingItem(false);
-    setItemSearch("");
   }
   function backup() {
     const url = URL.createObjectURL(
@@ -276,7 +282,7 @@ export default function App() {
       setConsignees(data.consignees as Consignee[]);
       setCompany(data.company as CompanyInfo);
       setSettings(normalizeSettings(data.settings as AppSettings));
-      setInvoiceId(null);
+      go("invoices");
       navigate("invoices");
       toast.success(
         "Backup restored. Changes are being saved to the database.",
@@ -307,27 +313,80 @@ export default function App() {
     );
 
   return (
-    <div className="app-shell">
-      {!collapsed && <button type="button" className="mobile-nav-backdrop no-print" aria-label="Close navigation" onClick={() => setCollapsed(true)} />}
-      <Sidebar
-        activeView={view}
-        onNavigate={navigate}
-        collapsed={collapsed}
-        onToggle={() => setCollapsed(!collapsed)}
-        appName={settings.appName}
-      />
-      <div className="app-main">
-        <Navbar
-          activeView={view}
-          onToggleSidebar={() => setCollapsed(!collapsed)}
+    <WorkspaceShell
+      view={view}
+      appName={settings.appName}
+      record={currentCase && (currentCase.stage === 'PROFORMA' ? currentCase.proformaNo : currentCase.commercialInvoiceNo)}
+      onNavigate={navigate}
+      overlays={<>
+      {creating && (
+        <CreateCaseModal
+          onAddConsignee={(party) => setConsignees(previous => [...previous, party])}
+          consignees={consignees}
+          invoiceNo={
+            nextInvoiceNumbers(cases, settings.invoicePrefix)
+              .commercialInvoiceNo
+          }
+          onClose={() => setCreating(false)}
+          onManageConsignees={() => {
+            setCreating(false);
+            navigate("consignees");
+          }}
+          onCreate={(party) => {
+            const invoice = createInvoice(cases, company, settings, party);
+            setCases((prev) => [invoice, ...prev]);
+            openInvoice(invoice.id);
+            setCreating(false);
+            toast.success("Proforma invoice created.");
+          }}
         />
-        <main className="app-viewport">
+      )}
+      {creatingStage && currentCase && (
+        <StageTransitionModal
+          invoice={currentCase}
+          onClose={() => setCreatingStage(false)}
+          onCreate={(snapshot) => {
+            setCases((prev) => [snapshot, ...prev]);
+            openInvoice(snapshot.id, "documents");
+            setCreatingStage(false);
+            toast.success(
+              `${snapshot.stage === "CUSTOMS" ? "Customs" : "Final"} document set created.`,
+            );
+          }}
+        />
+      )}
+      <Suspense fallback={<LoadingState />}>{extracting && currentCase && !itemsLocked && (
+        <DocumentExtractorModal
+          isOpen
+          onClose={() => setExtracting(false)}
+          currentCase={currentCase}
+          catalog={catalog}
+          onAddExtractedVehicles={(vehicles) => updateItems([...currentCase.items, ...vehicles])}
+        />
+      )}
+      </Suspense>
+      {newCatalogItem && currentCase && !itemsLocked && (
+        <CatalogItemModal
+          draft={newCatalogItem}
+          title="Create and add item"
+          submitLabel="Save & add to invoice"
+          onChange={setNewCatalogItem}
+          onClose={() => setNewCatalogItem(null)}
+          onSave={(item) => {
+            setCatalog((prev) => [...prev, item]);
+            setNewCatalogItem(null);
+            addCatalogItem(item);
+          }}
+        />
+      )}
+    </>}>
           {storageError && (
             <div role="alert" className="storage-error no-print">
               {storageError}
             </div>
           )}
-          {view === "invoices" &&
+          {view === "invoices" && invoiceId && !currentCase && <section className="page-content" role="status"><h1>Invoice unavailable</h1><button className="secondary-button mt-4" onClick={() => navigate('invoices')}>Return to register</button></section>}
+          {view === "invoices" && (!invoiceId || currentCase) &&
             (!currentCase ? (
               <CasesListView
                 cases={cases}
@@ -369,7 +428,7 @@ export default function App() {
                       containerNo: "",
                       blNo: "",
                     },
-                    items: original.items.map(item => ({ ...item, id: crypto.randomUUID(), ...(item.itemType !== 'spare' ? { chassisNo: '', engineNo: '', tempRegNo: '', isVerified: false, sourceName: undefined, sourcePages: undefined } : {}) })),
+                    items: original.items.map(item => ({ ...item, id: crypto.randomUUID(), ...(item.itemType !== 'spare' ? { chassisNo: '', engineNo: '', colour: '', tempRegNo: '', isVerified: false, sourceName: undefined, sourcePages: undefined } : {}) })),
                     auditLog: [],
                     lastModified: new Date().toISOString(),
                   };
@@ -383,7 +442,7 @@ export default function App() {
                 <div className="invoice-heading no-print">
                   <button
                     className="back-link"
-                    onClick={() => setInvoiceId(null)}
+                    onClick={() => navigate("invoices")}
                   >
                     <ArrowLeft size={16} />
                     All invoices
@@ -404,7 +463,7 @@ export default function App() {
                     {currentCase.parties.consignee.name}
                   </p>
                 </div>
-                <div className="workflow-progress no-print">
+                <div className="workflow-progress no-print">{itemsLocked && <button className="secondary-button" onClick={unlockItems}>Create corrected draft</button>}
                   <div>
                     {(["PROFORMA", "CUSTOMS", "FINAL"] as const).map(
                       (stage, index) => {
@@ -431,22 +490,16 @@ export default function App() {
                       },
                     )}
                   </div>
-                  {currentCase.stage !== "FINAL" && (
-                    <button
-                      className="primary-button"
-                      onClick={() => {
-                        if (nextDocument) {
-                          openInvoice(nextDocument.id);
-                          setInvoiceTab("documents");
-                        } else setCreatingStage(true);
-                      }}
-                    >
-                      {nextDocument ? "Open" : "Create"}{" "}
-                      {nextStage === "CUSTOMS" ? "customs" : "final"} documents
+                  {currentCase.stage !== "FINAL" && !nextDocument && (
+                    <button className="primary-button" onClick={() => setCreatingStage(true)}>
+                      Create {nextStage === "CUSTOMS" ? "customs" : "final"} documents
                     </button>
                   )}
                 </div>
-                <div className="readiness-panel no-print"><div><p className="eyebrow">NEXT STEP</p><strong>{invoiceReadiness(currentCase).length ? `${invoiceReadiness(currentCase).length} checks before documents are ready` : 'Ready to prepare your documents'}</strong><p className="muted">Save drafts at any time. Complete the checks before generating documents.</p></div><details><summary>Review checklist</summary>{invoiceReadiness(currentCase).length ? <ul>{invoiceReadiness(currentCase).map(issue => <li key={issue}>{issue}</li>)}</ul> : <p>All required details are complete.</p>}</details></div>
+                {currentIssues.length > 0 && invoiceTab !== "documents" && <details className="invoice-checks no-print">
+                  <summary>{currentIssues.length} {currentIssues.length === 1 ? 'detail to review' : 'details to review'} before printing</summary>
+                  <ul>{currentIssues.map(issue => <li key={issue}>{issue}</li>)}</ul>
+                </details>}
                 <div className="invoice-tabs no-print">
                   {(
                     [
@@ -456,6 +509,7 @@ export default function App() {
                     ] as const
                   ).map((tab) => (
                     <button
+                      aria-pressed={invoiceTab === tab.id}
                       key={tab.id}
                       className={invoiceTab === tab.id ? "active" : ""}
                       onClick={() => { if (confirmNavigation()) setInvoiceTab(tab.id); }}
@@ -467,35 +521,40 @@ export default function App() {
                 {invoiceTab === "items" && (
                   <>
                     {!itemsLocked && (
-                      <div className="invoice-item-actions no-print">
-                        <p>
-                          Select saved items, then enter this shipment’s chassis
-                          and engine numbers.
-                        </p>
-                        <div className="flex gap-2 flex-wrap">
-                          <button
-                            className="secondary-button"
-                            onClick={() => setExtracting(true)}
-                          >
-                            <ScanLine size={16} />
-                            Extract document
-                          </button>
-                          <button
-                            className="primary-button"
-                            onClick={() => setPickingItem(true)}
-                          >
-                            <PackagePlus size={16} />
-                            Add saved item
-                          </button>
+                      <div className="invoice-add-bar no-print">
+                        <form className="invoice-add-form" onSubmit={event => {
+                          event.preventDefault();
+                          if (selectedCatalogItem) addCatalogItem(selectedCatalogItem);
+                        }}>
+                          <label className="field">
+                            <span>Saved item</span>
+                            <select value={selectedCatalogItem?.id ?? ""} onChange={event => setItemSelection({
+                              invoiceId: currentCase.id,
+                              itemId: event.target.value,
+                            })}>
+                              <option value="">{catalog.length ? "Choose a vehicle or spare part" : "No saved items yet"}</option>
+                              {(["Vehicles", "Spare parts"] as const).map(group => {
+                                const items = catalog.filter(item => (item.itemType === "spare") === (group === "Spare parts"))
+                                  .sort((a, b) => a.name.localeCompare(b.name));
+                                return items.length > 0 && <optgroup key={group} label={group}>
+                                  {items.map(item => <option key={item.id} value={item.id}>{item.name}{item.make ? ` ? ${item.make}` : ""}</option>)}
+                                </optgroup>;
+                              })}
+                            </select>
+                          </label>
+                          <button type="submit" className="primary-button" disabled={!selectedCatalogItem}><Plus size={16} />Add item</button>
+                        </form>
+                        <div className="invoice-add-alternatives">
+                          <button type="button" className="text-button" onClick={() => setNewCatalogItem({ ...EMPTY_CATALOG_ITEM })}>Create a new item</button>
+                          <button type="button" className="secondary-button" onClick={() => setExtracting(true)}><ScanLine size={16} />Extract document</button>
                         </div>
                       </div>
                     )}
                     <ItemsManager
                       key={currentCase.id}
                       currentCase={currentCase}
-                      catalog={catalog.map(item => ({ ...item, colours: [...new Set([...(item.colours || []), ...cases.flatMap(invoice => invoice.items).filter(line => line.itemType !== 'spare' && line.modelName === item.name).map(line => line.itemType !== 'spare' ? line.colour : '')].filter(Boolean))] }))}
-                      onAddLine={() => setPickingItem(true)}
-                      onSaveColour={(model, colour) => setCatalog(prev => prev.map(item => item.name === model ? { ...item, colours: [...new Set([...(item.colours || []), item.defaultColour || '', colour].filter(Boolean))] } : item))}
+                      catalog={catalog}
+                      onSaveColour={saveVehicleColour}
                       onUpdateItems={updateItems}
                       onNavigateToCatalog={() => navigate("items")}
                       locked={itemsLocked}
@@ -544,130 +603,6 @@ export default function App() {
               onRestore={(file) => void restore(file)}
             />
           )}
-        </main>
-      </div>
-      {creating && (
-        <CreateCaseModal
-          onAddConsignee={(party) => setConsignees(previous => [...previous, party])}
-          consignees={consignees}
-          invoiceNo={
-            nextInvoiceNumbers(cases, settings.invoicePrefix)
-              .commercialInvoiceNo
-          }
-          onClose={() => setCreating(false)}
-          onManageConsignees={() => {
-            setCreating(false);
-            navigate("consignees");
-          }}
-          onCreate={(party) => {
-            const invoice = createInvoice(cases, company, settings, party);
-            setCases((prev) => [invoice, ...prev]);
-            openInvoice(invoice.id);
-            setCreating(false);
-            toast.success("Proforma invoice created.");
-          }}
-        />
-      )}
-      {creatingStage && currentCase && (
-        <StageTransitionModal
-          invoice={currentCase}
-          onClose={() => setCreatingStage(false)}
-          onCreate={(snapshot) => {
-            setCases((prev) => [snapshot, ...prev]);
-            openInvoice(snapshot.id);
-            setInvoiceTab("documents");
-            setCreatingStage(false);
-            toast.success(
-              `${snapshot.stage === "CUSTOMS" ? "Customs" : "Final"} document set created.`,
-            );
-          }}
-        />
-      )}
-      {extracting && currentCase && !itemsLocked && (
-        <DocumentExtractorModal
-          isOpen
-          onClose={() => setExtracting(false)}
-          currentCase={currentCase}
-          catalog={catalog}
-          onAddExtractedVehicles={(vehicles) => updateItems([...currentCase.items, ...vehicles])}
-        />
-      )}
-      {pickingItem && currentCase && !itemsLocked && (
-        <div className="modal-backdrop">
-          <section
-            className="modal-card"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="pick-item-title"
-          >
-            <div className="section-heading">
-              <h2 id="pick-item-title">Add a saved item</h2>
-              <button
-                className="icon-button"
-                aria-label="Close"
-                onClick={() => setPickingItem(false)}
-              >
-                <X size={20} />
-              </button>
-            </div>
-            <input
-              className="standalone-input"
-              autoFocus
-              aria-label="Search saved items"
-              placeholder="Search item name, make, HS, or HSN…"
-              value={itemSearch}
-              onChange={(e) => setItemSearch(e.target.value)}
-            />
-            <div className="catalog-picker">
-              {catalog
-                .filter((item) =>
-                  `${item.name} ${item.make} ${item.hsnCode} ${item.hsCode || ""}`
-                    .toLowerCase()
-                    .includes(itemSearch.toLowerCase()),
-                )
-                .map((item) => (
-                  <button key={item.id} onClick={() => addCatalogItem(item)}>
-                    <strong>{item.name}</strong>
-                  </button>
-                ))}
-            </div>
-            <button
-              className="secondary-button catalog-create-button"
-              onClick={() =>
-                setNewCatalogItem({
-                  ...EMPTY_CATALOG_ITEM,
-                  name: itemSearch.trim(),
-                })
-              }
-            >
-              <PackagePlus size={16} />
-              {catalog.length ? "Create a new item" : "Create your first item"}
-            </button>
-            <p className="muted">
-              Can’t find a vehicle or spare? Create it here; it will be saved
-              and added to this invoice.
-            </p>
-            <p className="muted">
-              Catalog prices are added in the invoice’s currency. Review the
-              rate after adding.
-            </p>
-          </section>
-        </div>
-      )}
-      {newCatalogItem && currentCase && !itemsLocked && (
-        <CatalogItemModal
-          draft={newCatalogItem}
-          title="Create and add item"
-          submitLabel="Save & add to invoice"
-          onChange={setNewCatalogItem}
-          onClose={() => setNewCatalogItem(null)}
-          onSave={(item) => {
-            setCatalog((prev) => [...prev, item]);
-            setNewCatalogItem(null);
-            addCatalogItem(item);
-          }}
-        />
-      )}
-    </div>
+    </WorkspaceShell>
   );
 }

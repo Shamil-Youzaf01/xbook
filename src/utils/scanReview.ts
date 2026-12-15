@@ -44,7 +44,7 @@ export function matchCatalog(vehicle: VehicleItem, catalog: CatalogItem[]) {
 
 export function applyCatalog(group: ScanGroup, item: CatalogItem): ScanGroup {
   const vehicle = { ...group.vehicle, catalogId: item.id };
-  for (const [key, value] of Object.entries({ make: item.make, modelName: item.name, cc: item.cc, engineType: item.engineType, colour: item.defaultColour })) {
+  for (const [key, value] of Object.entries({ make: item.make, modelName: item.name, cc: item.cc, engineType: item.engineType })) {
     if (!vehicle[key as keyof VehicleItem] && value) { Object.assign(vehicle, { [key]: value }); vehicle.fieldSources = { ...vehicle.fieldSources, [key]: 'catalog' }; }
   }
   if (vehicle.itemType === 'other' && item.itemType !== 'spare') vehicle.itemType = item.itemType;

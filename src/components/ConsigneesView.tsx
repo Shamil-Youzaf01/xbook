@@ -1,5 +1,10 @@
+import { useQueryValue } from '../app/useQueryValue';
+import { PageHeader } from './ui/PageHeader';
+import { SearchField } from './ui/SearchField';
+import { usePagination } from '../hooks/usePagination';
+import { Pagination } from './ui/Pagination';
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Search, Users, X, MapPin } from 'lucide-react';
+import { Plus, Pencil, Trash2, Users, X, MapPin } from 'lucide-react';
 import { Consignee } from '../types/exportTypes';
 import { FormField } from './FormField';
 
@@ -10,28 +15,24 @@ function initials(name: string) {
 }
 
 export function ConsigneesView({ consignees, onSave }: { consignees: Consignee[]; onSave: (parties: Consignee[]) => void }) {
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useQueryValue('consigneesSearch', '', 'consigneesPage');
   const [draft, setDraft] = useState<Consignee | null>(null);
   const query = search.trim().toLowerCase();
   const filtered = consignees.filter(c => [c.name, c.address, c.buyerName, c.buyerAddress].filter(Boolean).join(' ').toLowerCase().includes(query));
 
+  filtered.sort((a, b) => a.name.localeCompare(b.name));
+  const pagination = usePagination(filtered, 'consigneesPage');
+
   return <div className="page-content consignees-page">
-    <div className="page-heading">
-      <div><p className="eyebrow">YOUR DIRECTORY</p><h1>Consignees</h1><p>Keep your customers and delivery details ready for your next invoice.</p></div>
-      <button className="primary-button" onClick={() => setDraft({ ...emptyParty })}><Plus size={17} />Add consignee</button>
-    </div>
+    <PageHeader title="Consignees" description="Saved delivery and buyer details for invoices." actions={<button className="primary-button" onClick={() => setDraft({ ...emptyParty })}><Plus size={17} />Add consignee</button>} />
     <section className="surface consignee-directory" aria-label="Saved consignees">
       <div className="table-toolbar">
-        <div className="search-field consignee-directory-search">
-          <Search size={17} aria-hidden="true" />
-          <input aria-label="Search consignees" placeholder="Search company, address, or buyer…" value={search} onChange={e => setSearch(e.target.value)} />
-          {search && <button className="search-clear" type="button" aria-label="Clear consignee search" onClick={() => setSearch('')}><X size={15} /></button>}
-        </div>
+        <SearchField label="Search consignees" placeholder="Search company, address, or buyer?" value={search} onChange={setSearch} />
         <span className="directory-count" role="status"><Users size={14} aria-hidden="true" />{query ? filtered.length + ' of ' + consignees.length : consignees.length} {consignees.length === 1 ? 'consignee' : 'consignees'}</span>
       </div>
       {filtered.length > 0 ? <table className="data-table consignee-table">
         <thead><tr><th scope="col">Company / consignee</th><th scope="col">Delivery address</th><th scope="col">Actions</th></tr></thead>
-        <tbody>{filtered.map(c => <tr key={c.id}>
+        <tbody>{pagination.rows.map(c => <tr key={c.id}>
           <td><div className="consignee-identity">
             <span className="consignee-avatar" aria-hidden="true">{initials(c.name)}</span>
             <div className="consignee-name"><strong>{c.name}</strong><span>{c.buyerName?.trim() ? 'Buyer: ' + c.buyerName : 'Saved consignee'}</span></div>
@@ -48,6 +49,7 @@ export function ConsigneesView({ consignees, onSave }: { consignees: Consignee[]
         <p>{consignees.length ? 'Try another company, address, or buyer name.' : 'Save a consignee once and select it whenever you create an invoice.'}</p>
         <button className="secondary-button" onClick={() => consignees.length ? setSearch('') : setDraft({ ...emptyParty })}>{consignees.length ? 'Clear search' : <><Plus size={16} />Add your first consignee</>}</button>
       </div>}
+      <Pagination {...pagination} />
     </section>
     {draft && <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="consignee-title" onSubmit={e => {
       e.preventDefault();

@@ -1,11 +1,39 @@
+import { confirmNavigation } from '../utils/storage';
 import { CloudSaveStatus } from './CloudSaveStatus';
 import { InstallApp } from './InstallApp';
-import { LogOut, Menu } from 'lucide-react';
-import { AppView } from '../types/exportTypes';
+import { ChevronDown, ChevronRight, LogOut, Menu, UserRound } from 'lucide-react';
+import type { AppView } from '../types/exportTypes';
 import { NAV_ITEMS } from './Sidebar';
 import { useAuth } from './AuthGate';
 
-export function Navbar({ activeView, onToggleSidebar }: { activeView: AppView; onToggleSidebar: () => void }) {
+function registerUrl() {
+  const url = new URL(location.href);
+  for (const key of ['view', 'invoice', 'tab']) url.searchParams.delete(key);
+  return url.pathname + url.search;
+}
+
+export function Navbar({ activeView, record, navigationOpen, onToggleSidebar, onNavigate }: {
+  activeView: AppView; record?: string; navigationOpen: boolean; onToggleSidebar: () => void;
+  onNavigate: (view: AppView) => void;
+}) {
   const auth = useAuth();
-  return <header className="topbar no-print"><button className="mobile-menu" onClick={onToggleSidebar} aria-label="Toggle navigation"><Menu size={20} /></button><span>Workspace</span><span className="text-slate-300">/</span><strong>{NAV_ITEMS.find(item => item.id === activeView)?.label}</strong><CloudSaveStatus /><InstallApp /><div className="topbar-account"><span>{auth.username}</span><button className="secondary-button" onClick={() => void auth.logout()}><LogOut size={15} />Sign out</button></div></header>;
+  const label = NAV_ITEMS.find(item => item.id === activeView)?.label;
+  return <header className="topbar no-print">
+    <button className="mobile-menu icon-button" onClick={onToggleSidebar} aria-label="Toggle navigation" aria-expanded={navigationOpen} aria-controls="workspace-navigation"><Menu size={19} /></button>
+    <nav className="workspace-breadcrumb" aria-label="Breadcrumb">
+      {record ? <><a href={registerUrl()} onClick={event => { if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate('invoices'); } }}>Invoices</a><ChevronRight size={14} /><span aria-current="page">{record}</span></> : <span aria-current="page">{label}</span>}
+    </nav>
+    <CloudSaveStatus />
+    <InstallApp />
+    <details className="workspace-profile" onKeyDown={event => {
+      if (event.key === 'Escape') { event.currentTarget.open = false; event.currentTarget.querySelector('summary')?.focus(); }
+    }}>
+      <summary aria-label="Account options"><UserRound size={17} /><ChevronDown size={13} /></summary>
+      <div className="workspace-profile-menu">
+        <strong>{auth.username}</strong>
+        <button onClick={event => { event.currentTarget.closest('details')!.open = false; onNavigate('general'); }}>Settings</button>
+        <button onClick={() => { if (confirmNavigation()) void auth.logout(); }}><LogOut size={15} />Sign out</button>
+      </div>
+    </details>
+  </header>;
 }

@@ -32,6 +32,11 @@ app.use((_req, res, next) => {
   next();
 });
 
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(express.json({ limit: '25mb' }));
 app.get('/health', asyncRoute(async (_req, res) => { try { await authStatus(); return res.json({ status: 'ok' }); } catch { return res.status(503).json({ status: 'database unavailable' }); } }));
 app.get('/api/auth/status', asyncRoute(async (_req, res) => res.json({ ...await authStatus(), setupTokenRequired: Boolean(process.env.SETUP_TOKEN) })));

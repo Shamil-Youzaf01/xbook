@@ -1,3 +1,4 @@
+import { catalogColours, uniqueColours } from './catalogItems';
 import { CatalogItem, ItemType } from '../types/exportTypes';
 import { splitEngineDetails } from './engineDetails';
 
@@ -30,9 +31,9 @@ export function parseCatalogCsv(source: string): CatalogItem[] {
     const number = (key: string) => { const raw = get(key); const result = raw ? Number(raw) : 0; if (!Number.isFinite(result) || result < 0) fail(`${key} must be a non-negative number.`); return result; };
     const engine = splitEngineDetails(get('cc'), get('engineType'));
     if (engine.engineType && !/^(PETROL|DIESEL)( ENGINE)?$/.test(engine.engineType)) fail('Engine type must be Petrol or Diesel.');
-    const colours = [...new Set(get('colours').split('|').map(c => c.trim()).filter(Boolean))];
+    const colours = uniqueColours(get('colours').split('|'));
     return { id: crypto.randomUUID(), name: get('name'), itemType, make: itemType === 'spare' ? '' : get('make'), hsCode: get('hsCode'), hsnCode: get('hsnCode'), ...engine,
-      engineType: engine.engineType ? (/DIESEL/.test(engine.engineType) ? 'DIESEL ENGINE' : 'PETROL ENGINE') : '', colours, defaultColour: colours[0] || '',
+      engineType: engine.engineType ? (/DIESEL/.test(engine.engineType) ? 'DIESEL ENGINE' : 'PETROL ENGINE') : '', colours,
       defaultNetWeight: number('defaultNetWeight'), defaultGrossWeight: number('defaultGrossWeight'), defaultRate: number('defaultRate'), defaultFreight: number('defaultFreight'), defaultMfgYear: get('defaultMfgYear') };
   });
 }
@@ -42,7 +43,7 @@ export function mergeCatalogItems(existing: CatalogItem[], imported: CatalogItem
   for (const item of imported) {
     const index = result.findIndex(c => c.itemType === item.itemType && c.name.trim().toLowerCase() === item.name.trim().toLowerCase() && c.make.trim().toLowerCase() === item.make.trim().toLowerCase());
     if (index < 0) result.push(item);
-    else { const prior = result[index]; result[index] = { ...item, id: prior.id, colours: [...new Set([prior.defaultColour || '', ...(prior.colours || []), ...(item.colours || [])].filter(Boolean))] }; }
+    else { const prior = result[index]; result[index] = { ...item, id: prior.id, colours: uniqueColours([...catalogColours(prior), ...catalogColours(item)]) }; }
   }
   return result;
 }
