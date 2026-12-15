@@ -96,9 +96,9 @@ try {
   console.log('PASS unfinished drafts block downloads and have no duplication or correction action.');
 
   await page.getByRole('button', { name: 'Create invoice', exact: true }).first().click();
-  await page.getByRole('button', { name: '+ Add a new consignee here', exact: true }).click();
-  await page.getByLabel('New consignee name', { exact: true }).fill('Travel customer');
-  await page.getByLabel('New consignee address', { exact: true }).fill('Colombo');
+  await page.getByRole('button', { name: 'Add new consignee', exact: true }).click();
+  await page.getByLabel(/^New consignee name/).fill('Travel customer');
+  await page.getByLabel(/^New consignee address/).fill('Colombo');
   await page.getByRole('dialog').getByRole('button', { name: 'Create invoice', exact: true }).click();
   await waitState(value => value.length === 2 && value[0].parties.consignee.name === 'Travel customer');
   console.log('PASS inline customer creation: saved customer and invoice created without leaving the flow.');
@@ -139,11 +139,32 @@ try {
   console.log('PASS document correction: a new draft is created and the approved customs record remains unchanged.');
 
   await page.getByRole('link', { name: 'Invoices', exact: true }).click();
+  const dividerAlignment = await page.evaluate(() => {
+    const sidebar = document.querySelector('.sidebar .brand').getBoundingClientRect();
+    const topbar = document.querySelector('.topbar').getBoundingClientRect();
+    return Math.abs(sidebar.bottom - topbar.bottom);
+  });
+  assert.ok(dividerAlignment < 1, 'Sidebar and main header dividers align');
   await page.screenshot({ path: 'data/workspace-desktop.png' });
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
   await page.screenshot({ path: 'data/workspace-mobile.png' });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.getByRole('button', { name: 'Create invoice', exact: true }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Create proforma invoice' });
+  await createDialog.getByLabel('Search saved consignees').fill('Travel customer');
+  await createDialog.getByRole('button', { name: /Travel customer/ }).click();
+  assert.ok(await createDialog.getByRole('button', { name: 'Create invoice', exact: true }).isEnabled());
+  await createDialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+
+  for (const section of ['Items', 'Consignees', 'General']) {
+    await page.getByRole('button', { name: 'Toggle navigation' }).click();
+    await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: section, exact: true }).click();
+    await page.getByRole('heading', { name: section, exact: true, level: 1 }).waitFor();
+    assert.ok(await page.locator('.app-viewport').evaluate(viewport => viewport.scrollWidth <= viewport.clientWidth + 1), section);
+    assert.equal(await page.getByRole('button', { name: 'Toggle navigation' }).getAttribute('aria-expanded'), 'false');
+  }
   const cached = await page.evaluate(async () => { const output = []; for (const name of await caches.keys()) for (const request of await (await caches.open(name)).keys()) output.push(request.url); return output; });
   assert.ok(cached.every(url => url.endsWith('/offline.html')), JSON.stringify(cached));
   assert.deepEqual(errors, []);

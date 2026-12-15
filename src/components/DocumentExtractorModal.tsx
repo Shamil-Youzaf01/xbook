@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, FileScan, UploadCloud, X } from 'lucide-react';
 import type { CatalogItem, ExportCase, VehicleItem } from '../types/exportTypes';
 import { isVehicleItem } from '../types/exportTypes';
@@ -7,6 +7,7 @@ import { applyCatalog, matchCatalog, scanGroup, suggestScanGroups, type ScanGrou
 import { checkDuplicates } from '../utils/vinValidator';
 import { FormField } from './FormField';
 import { RcDocumentPreview } from './RcDocumentPreview';
+import { SavedItemPicker } from './SavedItemPicker';
 
 export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, onAddExtractedVehicles }: {
   isOpen: boolean; onClose: () => void; currentCase: ExportCase; catalog: CatalogItem[];
@@ -23,12 +24,8 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
   const [sourcePage, setSourcePage] = useState<number | undefined>();
   const [mobilePanel, setMobilePanel] = useState<'source' | 'review'>('review');
   const current = groups[active];
+  const vehicleCatalog = useMemo(() => catalog.filter(item => item.itemType !== 'spare'), [catalog]);
   useEffect(() => () => controller.current?.abort(), []);
-  useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') requestClose(); };
-    window.addEventListener('keydown', close);
-    return () => window.removeEventListener('keydown', close);
-  }, [onClose, groups.length, busy]);
 
   function requestClose() {
     if ((groups.length || busy) && !window.confirm('Close this scan? Vehicles you have not added will be discarded.')) return;
@@ -74,6 +71,10 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
     if (duplicates.message) { setError(duplicates.message); return; }
     onAddExtractedVehicles(vehicles); onClose();
   }
+  function selectProduct(item?: CatalogItem) {
+    if (!item) return;
+    setGroups(previous => previous.map((group, index) => index === active ? applyCatalog(group, item) : group));
+  }
   function split() {
     if (!current) return;
     setGroups(previous => [...previous.slice(0, active), ...current.pages.map(number => scanGroup(pages.filter(page => page.number === number), file?.name || 'Scan')), ...previous.slice(active + 1)]);
@@ -87,24 +88,42 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
   if (!isOpen) return null;
   return <div className="modal-backdrop scan-backdrop"><section role="dialog" aria-modal="true" aria-labelledby="scan-title" className="scan-workspace">
     <header className="scan-header"><div><p className="eyebrow">PRIVATE DOCUMENT SCANNING</p><h2 id="scan-title">Scan, review, add vehicles</h2><p className="muted">The RC stays on this device. Add pricing and HSN from saved products or finish them later.</p></div><button type="button" className="icon-button" aria-label="Close document extraction" onClick={requestClose}><X /></button></header>
-    <div className="scan-toolbar"><label className="primary-button"><UploadCloud size={17} />Upload RC / PDF<input type="file" aria-label="Upload RC or PDF" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={busy} onChange={upload} className="sr-only" /></label><span className="muted">Up to 25 pages · 25 MB</span><button type="button" className="secondary-button" disabled={busy} onClick={() => { setGroups([scanGroup([{ number: 1, text: '' }], 'Manual entry')]); setActive(0); }}>Enter manually</button><span className="scan-file-name">{file?.name}</span></div>
+    <div className="scan-toolbar">
+      <label className="primary-button"><UploadCloud size={17} />Upload RC / PDF<input type="file" aria-label="Upload RC or PDF" accept="image/png,image/jpeg,image/webp,application/pdf" disabled={busy} onChange={upload} className="sr-only" /></label>
+      <button type="button" className="secondary-button" disabled={busy} onClick={() => {
+        setGroups([scanGroup([], 'Manual entry')]);
+        setActive(0);
+        setMobilePanel('review');
+        setError('');
+      }}>Enter manually</button>
+      <span className="muted">Up to 25 pages · 25 MB</span>
+      <span className="scan-file-name">{file?.name}</span>
+    </div>
     <div className="scan-mobile-tabs"><button type="button" aria-pressed={mobilePanel === 'review'} onClick={() => setMobilePanel('review')}>Review vehicles {groups.length > 0 && `(${groups.length})`}</button><button type="button" aria-pressed={mobilePanel === 'source'} onClick={() => setMobilePanel('source')}>View source</button></div>
     <div className="scan-panels">
       <div className={'scan-source ' + (mobilePanel !== 'source' ? 'scan-mobile-hidden' : '')}><RcDocumentPreview file={file} requestedPage={sourcePage} />{pages.length > 0 && <details className="scan-raw"><summary>Recognized text</summary><pre>{pages.filter(page => !current || current.pages.includes(page.number)).map(page => `Page ${page.number}\n${page.text}`).join('\n')}</pre></details>}</div>
       <div className={'scan-review ' + (mobilePanel !== 'review' ? 'scan-mobile-hidden' : '')}>
         {error && <p role="alert" className="storage-error">{error}</p>}
         {busy ? <div className="scan-empty" role="status"><FileScan size={36} /><h3>Reading your document</h3><p>{progress}</p><p className="muted">Switch to View source while scanning.</p></div> : !current ? <div className="scan-empty"><FileScan size={40} /><h3>Start with an RC</h3><p>Upload a document to extract vehicle details. Nothing is added until you save.</p></div> : <>
-          <div className="scan-vehicle-tabs" aria-label="Scanned vehicles">{groups.map((group, index) => <button type="button" aria-pressed={index === active} key={group.id} onClick={() => { setActive(index); setSourcePage(group.pages[0]); }}>{group.vehicle.isVerified && <Check size={14} />}Vehicle {index + 1}<small>Pages {group.pages.join(', ')}</small></button>)}</div>
-          <div className="scan-group-tools"><span className="muted">Check suggested page groups.</span><button type="button" className="text-button" disabled={current.pages.length < 2} onClick={split}>Split into pages</button><button type="button" className="text-button" disabled={active === groups.length - 1} onClick={merge}>Combine with next</button>{groups.length > 1 && <button type="button" className="text-button" onClick={() => { setGroups(previous => previous.filter((_, index) => index !== active)); setActive(0); }}>Remove vehicle</button>}</div>
-          <div className="scan-section-heading"><h3>Vehicle identity</h3><span className="source-tag">From RC · check against source</span></div>
+          {current.pages.length > 0 && <>
+            <div className="scan-vehicle-tabs" aria-label="Scanned vehicles">{groups.map((group, index) => <button type="button" aria-pressed={index === active} key={group.id} onClick={() => { setActive(index); setSourcePage(group.pages[0]); }}>{group.vehicle.isVerified && <Check size={14} />}Vehicle {index + 1}<small>Pages {group.pages.join(', ')}</small></button>)}</div>
+            <div className="scan-group-tools"><span className="muted">Check suggested page groups.</span><button type="button" className="text-button" disabled={current.pages.length < 2} onClick={split}>Split into pages</button><button type="button" className="text-button" disabled={active === groups.length - 1} onClick={merge}>Combine with next</button>{groups.length > 1 && <button type="button" className="text-button" onClick={() => { setGroups(previous => previous.filter((_, index) => index !== active)); setActive(0); }}>Remove vehicle</button>}</div>
+          </>}
+          <div className="scan-section-heading"><h3>Vehicle identity</h3>{current.pages.length > 0 && <span className="source-tag">From RC · check against source</span>}</div>
           <div className="form-grid scan-fields">
             <label className="field"><span>Vehicle category</span><select aria-label="Vehicle category" value={current.vehicle.itemType} onChange={event => update({ itemType: event.target.value as VehicleItem['itemType'] })}>{(['motorcycle', 'scooter', 'car', 'commercial', 'tractor', 'other'] as const).map(type => <option value={type} key={type}>{type === 'commercial' ? 'Commercial vehicle' : type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
-            {([['make', 'Manufacturer'], ['modelName', 'Model'], ['chassisNo', 'Chassis number'], ['engineNo', 'Engine Number'], ['manufacturingMonthYear', 'Manufacturing month / year'], ['colour', 'Colour'], ['cc', 'Capacity (CC)'], ['netWeight', 'Net Wt (KG)'], ['grossWeight', 'Gross Wt (KG)']] as const).map(([key, label]) => <div key={key}><FormField label={label} type={key.endsWith('Weight') ? 'number' : 'text'} min={key.endsWith('Weight') ? 0 : undefined} value={current.vehicle.missingFields?.includes(key) ? '' : (current.vehicle[key] ?? '')} onChange={value => update({ [key]: key.endsWith('Weight') ? Number(value) : value, ...(key.endsWith('Weight') && value === '' ? { missingFields: [key] } : {}) })} /><small className="field-origin">{current.vehicle.fieldSources?.[key] === 'catalog' ? 'Saved product' : current.vehicle.fieldSources?.[key] === 'manual' ? 'Entered manually' : current.vehicle.fieldSources?.[key] ? 'From RC' : 'Not found · optional for draft'}</small></div>)}
+            {([['make', 'Manufacturer'], ['modelName', 'Model'], ['chassisNo', 'Chassis number'], ['engineNo', 'Engine Number'], ['manufacturingMonthYear', 'Manufacturing month / year'], ['registrationMonthYear', 'Vehicle registration month / year'], ['tempRegNo', 'Registration number (NOC)'], ['colour', 'Colour'], ['cc', 'Capacity (CC)'], ['netWeight', 'Net Wt (KG)'], ['grossWeight', 'Gross Wt (KG)']] as const).map(([key, label]) => <div key={key} className={key === 'chassisNo' || key === 'engineNo' ? 'scan-wide-field' : undefined}><FormField label={label} type={key.endsWith('Weight') ? 'number' : 'text'} min={key.endsWith('Weight') ? 0 : undefined} value={current.vehicle.missingFields?.includes(key) ? '' : (current.vehicle[key] ?? '')} onChange={value => update({ [key]: key.endsWith('Weight') ? Number(value) : value, ...(key.endsWith('Weight') && value === '' ? { missingFields: [key] } : {}) })} /><small className="field-origin">{current.vehicle.fieldSources?.[key] === 'catalog' ? 'Saved product' : current.vehicle.fieldSources?.[key] === 'manual' ? 'Entered manually' : current.vehicle.fieldSources?.[key] ? 'From RC' : 'Not found · optional for draft'}</small></div>)}
             <label className="field"><span>Engine type</span><select aria-label="Engine type" value={normalizeEngineType(current.vehicle.engineType || '')} onChange={event => update({ engineType: event.target.value })}><option value="">Select later</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select></label>
           </div>
           {current.vehicle.engineNo && engineError && <p role="alert" className="field-error">{engineError}</p>}
           <label className="checkbox-field verify-identity"><input type="checkbox" checked={Boolean(current.vehicle.isVerified)} disabled={!current.vehicle.chassisNo.trim() || Boolean(engineError)} onChange={event => update({ isVerified: event.target.checked })} /><span>I checked the chassis and engine numbers against the RC.</span></label>
-          <div className="scan-product"><h3>Use a saved product</h3><p className="muted">Choose once to fill HSN, rate and freight. RC identifiers are kept.</p><label className="field"><span>Saved product</span><select aria-label="Saved product" value={current.catalogId || ''} onChange={event => { const item = catalog.find(item => item.id === event.target.value); if (item) setGroups(previous => previous.map((group, index) => index === active ? applyCatalog(group, item) : group)); }}><option value="">Select later — save as draft</option>{catalog.filter(item => item.itemType !== 'spare').map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>{!current.catalogId && matchCatalog(current.vehicle, catalog).map(item => <button className="secondary-button" type="button" key={item.id} onClick={() => setGroups(previous => previous.map((group, index) => index === active ? applyCatalog(group, item) : group))}>Use suggested: {item.name}</button>)}</div>
+          <div className="scan-product">
+            <h3>Use a saved product</h3>
+            <p className="muted">Fill HS, HSN, rate and freight from the item catalogue.</p>
+            <SavedItemPicker key={current.id} label="Saved product" catalog={vehicleCatalog}
+              selected={vehicleCatalog.find(item => item.id === current.catalogId)} onSelect={selectProduct} />
+            {!current.catalogId && matchCatalog(current.vehicle, vehicleCatalog).map(item => <button className="secondary-button" type="button" key={item.id} onClick={() => selectProduct(item)}>Use suggested: {item.name}</button>)}
+          </div>
           <details className="scan-commercial"><summary>Invoice details (optional — can finish later)</summary><div className="form-grid">{([['hsCode', 'HS code'], ['hsnCode', 'HSN code'], ['unitRate', `Unit rate (${currentCase.currency})`], ['freight', `Freight (${currentCase.currency})`]] as const).map(([key, label]) => <FormField key={key} label={label} type={(key === 'hsnCode' || key === 'hsCode') ? 'text' : 'number'} min={0} value={current.vehicle.missingFields?.includes(key) ? '' : (current.vehicle[key] ?? '')} onChange={value => update({ [key]: (key === 'hsnCode' || key === 'hsCode') ? value : Number(value), ...(value === '' ? { missingFields: [key] } : {}) })} />)}</div></details>
         </>}
       </div>

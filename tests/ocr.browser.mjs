@@ -122,6 +122,8 @@ try {
   assert.equal(await viewer.getByText('Page 26 of 26', { exact: true }).count(), 0);
   await dialog.getByText('Recognized text', { exact: true }).waitFor({ timeout: 120000 });
   console.log('PASS mobile preview and replacement upload: no horizontal page overflow; old PDF pages reset.');
+  await dialog.getByLabel('Vehicle registration month / year', { exact: true }).fill('09-2023');
+  await dialog.getByLabel('Registration number (NOC)', { exact: true }).fill('KL01AB1234');
   await dialog.getByRole('button', { name: 'Save draft', exact: true }).click();
   await page.getByRole('button', { name: 'Extract document', exact: true }).waitFor();
   await page.waitForTimeout(650);
@@ -130,6 +132,8 @@ try {
   assert.equal(vehicle.isVerified, false);
   assert.ok(vehicle.missingFields.includes('unitRate') && vehicle.missingFields.includes('hsnCode'));
   assert.equal(vehicle.engineNo, 'ENG1234567');
+  assert.equal(vehicle.registrationMonthYear, '09-2023');
+  assert.equal(vehicle.tempRegNo, 'KL01AB1234');
   console.log('PASS draft flow: scanned vehicle saves without HSN, price or freight, preserving missing-field and review status.');
   await page.getByRole('button', { name: 'Extract document', exact: true }).click();
   const batchImages = await page.evaluate(() => [1, 2].map(number => {
@@ -151,7 +155,8 @@ try {
   assert.equal(await batchDialog.locator('.scan-vehicle-tabs button').count(), 2);
   for (let index = 0; index < 2; index++) {
     await batchDialog.locator('.scan-vehicle-tabs button').nth(index).click();
-    await batchDialog.getByLabel('Saved product', { exact: true }).selectOption('ocr-product');
+    await batchDialog.getByRole('combobox', { name: 'Saved product', exact: true }).fill('ROADSTER');
+    await batchDialog.getByRole('option', { name: /ROADSTER 350/ }).click();
     await batchDialog.getByLabel('I checked the chassis and engine numbers against the RC.', { exact: true }).check();
   }
   await batchDialog.getByRole('button', { name: 'Verify & add 2 vehicles', exact: true }).click();

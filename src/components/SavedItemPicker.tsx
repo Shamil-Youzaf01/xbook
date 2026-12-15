@@ -4,10 +4,11 @@ import type { CatalogItem } from '../types/exportTypes';
 
 const RESULTS_PER_BATCH = 12;
 
-export function SavedItemPicker({ catalog, selected, onSelect }: {
+export function SavedItemPicker({ catalog, selected, onSelect, label = 'Saved item' }: {
   catalog: CatalogItem[];
   selected?: CatalogItem;
   onSelect: (item?: CatalogItem) => void;
+  label?: string;
 }) {
   const id = useId();
   const listId = id + '-results';
@@ -59,7 +60,7 @@ export function SavedItemPicker({ catalog, selected, onSelect }: {
   return <div className="field saved-item-picker" onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) close();
   }}>
-    <label htmlFor={id}>Saved item</label>
+    <label htmlFor={id}>{label}</label>
     <div className="saved-item-input">
       <Search size={16} aria-hidden="true" />
       <input id={id} ref={input} type="text" role="combobox" className="standalone-input"
@@ -82,7 +83,7 @@ export function SavedItemPicker({ catalog, selected, onSelect }: {
           setOpen(true);
         }}
         onKeyDown={event => {
-          if (event.key === 'Escape' && open) { event.preventDefault(); close(); return; }
+          if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); close(); return; }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             event.preventDefault();
             openPicker();

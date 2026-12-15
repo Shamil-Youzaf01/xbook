@@ -88,7 +88,6 @@ body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; }
   .scan-source, .scan-review { width: 100%; padding: 14px; flex: 1; }
   .scan-mobile-hidden { display: none; }
   .scan-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 10px; }
-  .scan-fields > div:nth-child(3), .scan-fields > div:nth-child(4) { grid-column: 1 / -1; }
   .scan-footer { padding: 10px 14px max(12px,env(safe-area-inset-bottom)); gap: 8px; }
   .scan-footer > div { width: 100%; }
   .scan-footer button { flex: 1; font-size: 12px; min-height: 44px; padding: 10px; }

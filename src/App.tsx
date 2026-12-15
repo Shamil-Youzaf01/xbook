@@ -338,13 +338,9 @@ export default function App() {
           consignees={consignees}
           invoiceNo={
             nextInvoiceNumbers(cases, settings.invoicePrefix)
-              .commercialInvoiceNo
+              .proformaNo
           }
           onClose={() => setCreating(false)}
-          onManageConsignees={() => {
-            setCreating(false);
-            navigate("consignees");
-          }}
           onCreate={(party) => {
             const invoice = createInvoice(cases, company, settings, party);
             setCases((prev) => [invoice, ...prev]);

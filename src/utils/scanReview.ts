@@ -12,6 +12,7 @@ export function scanGroup(pages: ScanPage[], sourceName: string): ScanGroup {
     vehicle: {
       id: crypto.randomUUID(), itemType: fields.itemType, hsCode: '', hsnCode: '', make: fields.make, modelName: fields.modelName,
       chassisNo: fields.chassisNo, engineNo: fields.engineNo, manufacturingMonthYear: fields.manufacturingMonthYear,
+      registrationMonthYear: fields.registrationMonthYear,
       colour: fields.colour, cc: fields.cc, engineType: fields.engineType, tempRegNo: fields.tempRegNo,
       units: 1, netWeight: Number(fields.netWeight) || 0, grossWeight: Number(fields.grossWeight) || 0,
       unitRate: 0, freight: 0, amount: 0, isVerified: false, sourceName, sourcePages: pages.map(page => page.number),

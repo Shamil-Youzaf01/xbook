@@ -56,3 +56,12 @@ test('gross vehicle weight maps to gross weight separately from unladen weight',
   assert.equal(parseRcText('Unladen weight(kgs): 187').grossWeight, '');
   assert.equal(parseRcText('Gross Vehicle Weight(kgs): Not available').grossWeight, '');
 });
+
+test('registration date and number are separate from manufacture', () => {
+  const fields = parseRcText('Date of First Registration: 17/09/2023 Registration No: KL01AB1234\nMfg Date: 08/2023');
+  assert.equal(fields.registrationMonthYear, '09-2023');
+  assert.equal(fields.manufacturingMonthYear, '08-2023');
+  assert.equal(fields.tempRegNo, 'KL01AB1234');
+  assert.equal(parseRcText('Regn. Date: 9/2023').registrationMonthYear, '09-2023');
+  assert.equal(parseRcText('Mfg Date: 08/2023\nRegistration No: KL01AB1234').registrationMonthYear, '');
+});
