@@ -1,12 +1,13 @@
 import { normalizeEngineType, validateEngineNumber } from './engineValidation';
+import { normalizeMonthYear } from './monthYear';
 // Read labelled RC fields only. Never invent missing identifiers, prices or weights.
 const labels = {
   make: 'maker[’\x27]s?\\s*name|maker\\s*name|manufacturer(?:\\s*name)?|make',
   modelName: 'maker[’\x27]s?\\s*class|model(?:\\s*name)?|maker\\s*model',
   chassisNo: 'chassis\\s*(?:number|no\\.?)|chassis(?=\\s*[:=])|vin',
   engineNo: 'engine\\s*(?:number|no\\.?)',
-  manufacturingMonthYear: 'month\\s*(?:and|&|/)\\s*year\\s*(?:of\\s*)?(?:mfg|manufacture)|mfg\\.?\\s*(?:date|month|year)?|manufactur(?:ing|e)\\s*(?:date|month|year)',
-  registrationMonthYear: 'date\\s*of\\s*(?:first\\s*)?registration|(?:first\\s*)?registration\\s*(?:date|month\\s*[/&]\\s*year)|regn\\.?\\s*date',
+  manufacturingMonthYear: 'month\\s*(?:and|&|/)\\s*year\\s*(?:of\\s*)?(?:mfg|manufacture)|mfg\\.?\\s*(?:date|month(?:\\s*(?:and|&|/)\\s*year)?|year)?|manufactur(?:ing|e)\\s*(?:date|month(?:\\s*(?:and|&|/)\\s*year)?|year)',
+  registrationMonthYear: 'date\\s*of\\s*(?:first\\s*)?registration|(?:first\\s*)?registration\\s*(?:date|month\\s*(?:and|&|/)\\s*year)|regn\\.?\\s*date',
   colour: 'colou?r',
   cc: 'cubic\\s*capacity|engine\\s*capacity|cc',
   fuelType: 'fuel(?:\\s*(?:type|used))?|engine\\s*type',
@@ -25,8 +26,6 @@ export function parseRcText(text: string) {
   };
   const fields = Object.fromEntries(Object.entries(labels).map(([key, label]) => [key, field(label)])) as Record<keyof typeof labels, string>;
   const identifier = (value: string) => value.replace(/\s/g, '').toUpperCase();
-  const manufacture = fields.manufacturingMonthYear.match(/\b(0?[1-9]|1[0-2])\s*[-/.]\s*((?:19|20)\d{2})\b/);
-  const registration = fields.registrationMonthYear.match(/^(?:(?:0?[1-9]|[12]\d|3[01])\s*[-/.]\s*)?(0?[1-9]|1[0-2])\s*[-/.]\s*((?:19|20)\d{2})\b/);
   const engineNo = identifier(fields.engineNo);
   const invalidEngine = engineNo ? validateEngineNumber(engineNo) : null;
   const engineType = normalizeEngineType(fields.fuelType);
@@ -37,8 +36,8 @@ export function parseRcText(text: string) {
     engineNumberWarning: invalidEngine ? 'The scanned Engine No. is not a valid alphanumeric identifier. Enter it manually from the RC; fuel descriptions cannot be used.' : '',
     fuelType: engineType.replace(' ENGINE', ''),
     engineType,
-    manufacturingMonthYear: manufacture ? `${manufacture[1].padStart(2, '0')}-${manufacture[2]}` : '',
-    registrationMonthYear: registration ? `${registration[1].padStart(2, '0')}-${registration[2]}` : '',
+    manufacturingMonthYear: normalizeMonthYear(fields.manufacturingMonthYear) ?? '',
+    registrationMonthYear: normalizeMonthYear(fields.registrationMonthYear) ?? '',
     cc: fields.cc.match(/\d+(?:\.\d+)?/)?.[0] || '',
     netWeight: fields.netWeight.match(/^\d+(?:,\d{3})*(?:\.\d+)?/)?.[0].replace(/,/g, '') || '',
     grossWeight: fields.grossWeight.match(/^\d+(?:,\d{3})*(?:\.\d+)?/)?.[0].replace(/,/g, '') || '',

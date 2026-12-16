@@ -25,7 +25,7 @@ export interface VehicleItem extends BaseItem {
   itemType: 'motorcycle' | 'scooter' | 'car' | 'commercial' | 'tractor' | 'other';
   make: string;
   modelName: string;
-  manufacturingMonthYear: string; // e.g. "07-2026"
+  manufacturingMonthYear: string; // e.g. "JUL-2026"
   chassisNo: string; // Unique VIN / Chassis
   engineNo: string;
   colour: string;

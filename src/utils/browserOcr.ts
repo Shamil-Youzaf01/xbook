@@ -22,7 +22,7 @@ export async function scanRc(file: File, progress: (message: string) => void, si
       const task = await openPdf(file);
       try {
         const document = await task.promise;
-        if (document.numPages > 25) throw new Error('Choose an RC PDF with no more than 25 pages. Split larger documents into smaller files.');
+        if (document.numPages > 25) throw new Error('Choose an RC PDF with no more than 25 pages, or enter this vehicle manually.');
         for (let index = 1; index <= document.numPages; index++) {
           signal?.throwIfAborted();
           pageLabel = `Page ${index} of ${document.numPages}: `;

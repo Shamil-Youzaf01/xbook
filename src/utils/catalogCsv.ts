@@ -1,3 +1,4 @@
+import { displayMonthYear } from './monthYear';
 import { catalogColours, uniqueColours } from './catalogItems';
 import { CatalogItem, ItemType } from '../types/exportTypes';
 import { splitEngineDetails } from './engineDetails';
@@ -34,7 +35,7 @@ export function parseCatalogCsv(source: string): CatalogItem[] {
     const colours = uniqueColours(get('colours').split('|'));
     return { id: crypto.randomUUID(), name: get('name'), itemType, make: itemType === 'spare' ? '' : get('make'), hsCode: get('hsCode'), hsnCode: get('hsnCode'), ...engine,
       engineType: engine.engineType ? (/DIESEL/.test(engine.engineType) ? 'DIESEL ENGINE' : 'PETROL ENGINE') : '', colours,
-      defaultNetWeight: number('defaultNetWeight'), defaultGrossWeight: number('defaultGrossWeight'), defaultRate: number('defaultRate'), defaultFreight: number('defaultFreight'), defaultMfgYear: get('defaultMfgYear') };
+      defaultNetWeight: number('defaultNetWeight'), defaultGrossWeight: number('defaultGrossWeight'), defaultRate: number('defaultRate'), defaultFreight: number('defaultFreight'), defaultMfgYear: displayMonthYear(get('defaultMfgYear')) };
   });
 }
 

@@ -48,6 +48,8 @@ import { exportCaseToCSV } from "./utils/csvExporter";
 import { splitEngineDetails } from "./utils/engineDetails";
 import { invoiceReadiness } from "./utils/invoiceReadiness";
 import { validateStoredValue } from "./utils/stateValidation";
+import { displayMonthYear } from "./utils/monthYear";
+import { saveScannedModels } from "./utils/scanReview";
 
 const CASES_KEY = "autoexport_multi_cases_registry_v2";
 const CATALOG_KEY = "autoexport_master_item_catalog_v1";
@@ -130,12 +132,13 @@ export default function App() {
   function updateInvoice(
     updated: ExportCase,
     action = "Invoice details saved",
+    applyUpdate = (_latest: ExportCase) => updated,
   ) {
     setCases((prev) =>
       prev.map((c) =>
         c.id === updated.id
           ? {
-              ...updated,
+              ...applyUpdate(c),
               lastModified: new Date().toISOString(),
               auditLog: [
                 ...c.auditLog,
@@ -152,9 +155,12 @@ export default function App() {
       ),
     );
   }
-  function updateItems(items: ExportItem[]) {
+  function updateItems(items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) {
     if (!currentCase || itemsLocked) return;
-    updateInvoice({ ...currentCase, items }, "Invoice items updated");
+    updateInvoice(currentCase, "Invoice items updated", latest => ({
+      ...latest,
+      items: typeof items === "function" ? items(latest.items) : items,
+    }));
   }
   function createCorrectedDraft(source: ExportCase) {
     if (source.stage === "PROFORMA" || !confirmNavigation()) return;
@@ -222,7 +228,7 @@ export default function App() {
             itemType: item.itemType,
             make: item.make,
             modelName: item.name,
-            manufacturingMonthYear: item.defaultMfgYear || "",
+            manufacturingMonthYear: displayMonthYear(item.defaultMfgYear),
             registrationMonthYear: "",
             chassisNo: "",
             engineNo: "",
@@ -230,7 +236,7 @@ export default function App() {
             ...splitEngineDetails(item.cc, item.engineType),
             isVerified: false,
           };
-    updateItems([...currentCase.items, line]);
+    updateItems(previous => [...previous, line]);
   }
   function backup() {
     const url = URL.createObjectURL(
@@ -370,7 +376,11 @@ export default function App() {
           onClose={() => setExtracting(false)}
           currentCase={currentCase}
           catalog={catalog}
-          onAddExtractedVehicles={(vehicles) => updateItems([...currentCase.items, ...vehicles])}
+          onAddExtractedVehicles={(vehicles) => {
+            const result = saveScannedModels(vehicles, catalog);
+            if (result.catalog !== catalog) setCatalog(result.catalog);
+            updateItems(previous => [...previous, ...result.items]);
+          }}
         />
       )}
       </Suspense>

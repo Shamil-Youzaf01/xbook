@@ -1,3 +1,4 @@
+import { displayMonthYear } from '../utils/monthYear';
 import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { CSSProperties, ReactNode, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppSettings, CompanyInfo, ExportCase, VehicleItem, isVehicleItem } from '../types/exportTypes';
@@ -27,7 +28,7 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
       const { cc } = splitEngineDetails(vehicle.cc);
       result.push(<p key="intro" className="lut-intro"><strong>I {LUT_SIGNER}</strong> the undersigned, am authorized to sign on behalf of the company <strong>{invoice.parties.exporter.name}</strong> located at <strong>{invoice.parties.exporter.address}</strong>. I certify that the following information is correct and I have no other reliable source to support obtaining this information.</p>);
       result.push(<p key="chassis" className="lut-chassis"><strong>CHASSIS NUMBER: {vehicle.chassisNo || '________________'}</strong></p>);
-      result.push(<dl key="vehicle" className="lut-vehicle-facts"><div><dt>Date/Month/Year of Manufacture in the PSIC</dt><dd>As per the COC / Registration document / PPSR : <strong>{vehicle.manufacturingMonthYear || '—'}</strong></dd></div><div><dt>Engine / Motor Capacity</dt><dd>As per COC / Registration document / Specification : <strong>{cc ? `${cc} CC` : '—'}</strong></dd></div></dl>);
+      result.push(<dl key="vehicle" className="lut-vehicle-facts"><div><dt>Date/Month/Year of Manufacture in the PSIC</dt><dd>As per the COC / Registration document / PPSR : <strong>{displayMonthYear(vehicle.manufacturingMonthYear) || '—'}</strong></dd></div><div><dt>Engine / Motor Capacity</dt><dd>As per COC / Registration document / Specification : <strong>{cc ? `${cc} CC` : '—'}</strong></dd></div></dl>);
       result.push(<h3 key="declare" className="lut-declare">I further declare:</h3>);
       result.push(<p key="lut-declaration" className="lut-declaration">{LUT_DECLARATION}<strong>{LUT_REFERENCE}</strong>{LUT_DECLARATION_END}</p>);
     } else if (kind === 'noc') {

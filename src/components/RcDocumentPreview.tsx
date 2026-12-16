@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { openPdf } from '../utils/pdfDocument';
 
-export function RcDocumentPreview({ file, requestedPage }: { file: File | null; requestedPage?: number }) {
+export function RcDocumentPreview({ file }: { file: File | null }) {
   const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const [zoom, setZoom] = useState(100);
@@ -10,7 +10,6 @@ export function RcDocumentPreview({ file, requestedPage }: { file: File | null; 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const isPdf = Boolean(file && (file.type === 'application/pdf' || /\.pdf$/i.test(file.name)));
-  useEffect(() => { if (pdf && requestedPage) setPage(Math.min(pdf.numPages, Math.max(1, requestedPage))); }, [requestedPage, pdf]);
 
   useEffect(() => {
     let disposed = false;

@@ -1,3 +1,4 @@
+import { displayMonthYear } from './monthYear';
 import { ExportCase, isVehicleItem } from '../types/exportTypes';
 import { calculateItemAmounts } from './calculations';
 
@@ -34,7 +35,7 @@ export function exportCaseToCSV(exportCase: ExportCase): void {
       isVeh ? `"${item.modelName}"` : '',
       isVeh ? `"${item.chassisNo}"` : '',
       isVeh ? `"${item.engineNo}"` : '',
-      isVeh ? item.manufacturingMonthYear : '',
+      isVeh ? displayMonthYear(item.manufacturingMonthYear) : '',
       isVeh ? `"${item.colour}"` : '',
       isVeh ? `"${item.cc}"` : '',
       item.hsCode || '',

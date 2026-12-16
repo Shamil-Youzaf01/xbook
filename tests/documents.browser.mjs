@@ -115,13 +115,23 @@ try {
     await page.getByRole('listbox', { name: 'Matching items' }).getByRole('option').filter({ hasText: item.name }).first().click();
     await button('Add item').click();
   }
-  for (const [index,item] of [bike,car].entries()) { const row = page.locator('.data-table tbody tr').filter({ hasText:item.name }); await row.getByRole('button',{ name:/Edit line/ }).click(); await field('Chassis number').fill(index ? 'MA1QA123456789012' : 'ME3QA123456789012'); await field('Engine number').fill(`QA-ENGINE-${index+1}`); await page.getByLabel('I checked chassis and engine numbers against the RC.').check(); await button('Save line item').click(); }
+  for (const [index,item] of [bike,car].entries()) { const row = page.locator('.data-table tbody tr').filter({ hasText:item.name }); await row.getByRole('button',{ name:/Edit line/ }).click(); await field('Chassis number').fill(index ? 'MA1QA123456789012' : 'ME3QA123456789012'); await field('Engine number').fill(`QA-ENGINE-${index+1}`); await field('Manufacturing month / year').fill('10-2026'); await page.getByLabel('I checked chassis and engine numbers against the RC.').check(); await button('Save line item').click(); }
+  await page.getByLabel('Quantity line 3', { exact: true }).fill('2');
+  await page.getByLabel('Quantity line 3', { exact: true }).blur();
+  await button('Reorder line 3').press('ArrowUp');
+  await button('Reorder line 2').press('ArrowUp');
   await button('Invoice details').click(); await field('Proforma date (DD-MM-YYYY)').fill('12-11-2026');
   await page.getByLabel('GST',{ exact:true }).uncheck(); await button('Create field').click(); await field('Field name').fill('EXPORT REFERENCE'); await field('Field value').fill('QA-REFERENCE-42'); await button('Save invoice details').click();
   const original = (await data())[0]; assert.equal(original.stage,'PROFORMA');
   await preview(); assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'PROFORMA INVOICE');
   assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),2); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
+  const printed = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  const printedOrder = await printed.locator('[data-invoice-line]').evaluateAll(rows => rows.map(row => row.dataset.invoiceLine));
+  assert.deepEqual(printedOrder, original.items.map(item => item.id));
+  assert.equal(original.items[0].itemType, 'spare');
+  assert.deepEqual(await printed.locator('.reference-quantity > strong').allTextContents(), ['2 UNITS', '1 UNIT', '1 UNIT']);
+  assert.ok((await printed.locator('.reference-description').allTextContents()).some(text => text.includes('MANUFACTURING MONTH & YEAR: OCT-2026')));
   const descriptions = await page.locator('.document-preview .reference-description').allTextContents(); assert.ok(descriptions.some(text => text.includes('CC: 2500 CC DIESEL ENGINE'))); assert.ok(descriptions.every(text => !text.includes('ENGINE TYPE:'))); log('Separate capacity and engine type print on one line');
   const lutCapacities = await page.locator('.lut-vehicle-facts > div:nth-child(2) strong').allTextContents();
   assert.ok(lutCapacities.includes('2500 CC'));

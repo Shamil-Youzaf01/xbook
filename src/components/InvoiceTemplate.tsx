@@ -1,3 +1,4 @@
+import { displayMonthYear } from '../utils/monthYear';
 import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { AppSettings, CompanyInfo, ExportCase, ExportItem, isVehicleItem } from '../types/exportTypes';
@@ -58,8 +59,8 @@ function ItemRow({ line, symbol, showEngine, showUsed, customs }: { customs: boo
   const rate = formatCurrency(item.unitRate, symbol);
   return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
-    <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'Unit' : 'Units'}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
-    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {item.manufacturingMonthYear}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
+    <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'UNIT' : 'UNITS'}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
+    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
   </tr>;
 }
@@ -68,7 +69,7 @@ function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyIn
   const totals = calculateCaseSummary(invoice);
   const money = (amount: number) => `${amount < 0 ? '-' : ''}${formatCurrency(Math.abs(amount), invoice.currencySymbol)}`;
   const vehicleName = invoice.items.filter(isVehicleItem).every(item => item.itemType === 'motorcycle') ? 'BIKES' : 'VEHICLES';
-  const quantitySummary = [totals.vehicleCount ? `${totals.vehicleCount} ${vehicleName}` : '', totals.totalBoxes ? `${totals.totalBoxes} BOXES` : ''].filter(Boolean).join(' & ') || `${totals.totalUnits} UNITS`;
+  const quantitySummary = [totals.vehicleCount ? `${totals.vehicleCount} ${vehicleName}` : '', totals.totalBoxes ? `${totals.totalBoxes} BOXES` : ''].filter(Boolean).join(' & ') || `${totals.totalUnits} ${totals.totalUnits === 1 ? 'UNIT' : 'UNITS'}`;
   const banks = [ ['A/C NAME', invoice.bankDetails.acName], ['ACCOUNT NUMBER', invoice.bankDetails.accountNumber], ['BANK NAME', invoice.bankDetails.bankName], ['IFSC CODE', invoice.bankDetails.ifscCode], ['SWIFT CODE', invoice.bankDetails.swiftCode], ['BRANCH ADDRESS', invoice.bankDetails.branchAddress] ];
   return <section className="reference-summary">
     <table className="reference-goods-table reference-total-table"><ColumnWidths /><tbody>

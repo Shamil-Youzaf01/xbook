@@ -16,7 +16,7 @@ Fuel Type: PETROL`);
   assert.equal(fields.modelName, 'ROADSTER 350');
   assert.equal(fields.chassisNo, 'ME1TEST12345678901');
   assert.equal(fields.engineNo, 'ENG1234567');
-  assert.equal(fields.manufacturingMonthYear, '08-2023');
+  assert.equal(fields.manufacturingMonthYear, 'AUG-2023');
   assert.equal(fields.cc, '349.32');
   assert.equal(fields.fuelType, 'PETROL');
   assert.equal(parseRcText('unreadable').chassisNo, '');
@@ -59,9 +59,15 @@ test('gross vehicle weight maps to gross weight separately from unladen weight',
 
 test('registration date and number are separate from manufacture', () => {
   const fields = parseRcText('Date of First Registration: 17/09/2023 Registration No: KL01AB1234\nMfg Date: 08/2023');
-  assert.equal(fields.registrationMonthYear, '09-2023');
-  assert.equal(fields.manufacturingMonthYear, '08-2023');
+  assert.equal(fields.registrationMonthYear, 'SEP-2023');
+  assert.equal(fields.manufacturingMonthYear, 'AUG-2023');
   assert.equal(fields.tempRegNo, 'KL01AB1234');
-  assert.equal(parseRcText('Regn. Date: 9/2023').registrationMonthYear, '09-2023');
+  assert.equal(parseRcText('Regn. Date: 9/2023').registrationMonthYear, 'SEP-2023');
   assert.equal(parseRcText('Mfg Date: 08/2023\nRegistration No: KL01AB1234').registrationMonthYear, '');
+});
+
+test('OCR accepts textual and valid full dates and avoids impossible dates', () => {
+  assert.equal(parseRcText('Registration Date: OCT-2026').registrationMonthYear, 'OCT-2026');
+  assert.equal(parseRcText('Mfg Date: 2026-10-15').manufacturingMonthYear, 'OCT-2026');
+  assert.equal(parseRcText('Registration Date: 31/02/2026').registrationMonthYear, '');
 });

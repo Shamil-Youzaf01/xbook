@@ -1,18 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyCatalog, scanGroup, suggestScanGroups } from '../src/utils/scanReview';
+import { applyCatalog, scanGroup, saveScannedModels } from '../src/utils/scanReview';
 import { invoiceReadiness } from '../src/utils/invoiceReadiness';
 import { INITIAL_DEFAULT_CASE } from '../src/data/defaultCase';
 import { INITIAL_CATALOG } from '../src/data/defaultCatalog';
 
-test('PDF pages group by distinct chassis and keep continuation pages', () => {
-  const groups = suggestScanGroups([{ number: 1, text: 'Chassis No: ME1AAA12345678901\nEngine No: ENG12345' }, { number: 2, text: 'Additional RC details' }, { number: 3, text: 'Chassis No: ME1BBB12345678901\nEngine No: ENG67890' }], 'private.pdf');
-  assert.equal(groups.length, 2);
-  assert.deepEqual(groups[0].pages, [1, 2]);
-  assert.deepEqual(groups[1].pages, [3]);
-  assert.ok(groups[0].vehicle.missingFields?.includes('unitRate'));
-  assert.equal(groups[0].vehicle.isVerified, false);
-  assert.ok(invoiceReadiness({ ...INITIAL_DEFAULT_CASE, items: groups.map(group => group.vehicle) }).length > 0);
+test('one PDF stays one vehicle and conflicting identifiers are cleared', () => {
+  const group = scanGroup([
+    { number: 1, text: 'Chassis No: ME1AAA12345678901\nEngine No: ENG12345' },
+    { number: 2, text: 'Colour: RED' },
+    { number: 3, text: 'Chassis No: ME1BBB12345678901\nEngine No: ENG67890' },
+  ], 'private.pdf');
+  assert.deepEqual(group.vehicle.sourcePages, [1, 2, 3]);
+  assert.deepEqual(group.conflicts, ['chassisNo', 'engineNo']);
+  assert.equal(group.vehicle.chassisNo, '');
+  assert.equal(group.vehicle.engineNo, '');
+  assert.equal(group.vehicle.colour, 'RED');
+  assert.ok(group.vehicle.missingFields?.includes('unitRate'));
+  assert.equal(group.vehicle.isVerified, false);
+  assert.ok(invoiceReadiness({ ...INITIAL_DEFAULT_CASE, items: [group.vehicle] }).length > 0);
+});
+
+test('scanned model is saved once and links different vehicles without storing their identifiers', () => {
+  const first = scanGroup([{ number: 1, text: 'Make: TEST MOTORS\nModel: ROADSTER 350\nChassis No: ME1AAA12345678901\nColour: Red' }], 'one.pdf').vehicle;
+  const second = { ...first, id: 'second', chassisNo: 'ME1BBB12345678901', modelName: ' roadster 350 ', colour: 'Black' };
+  const saved = saveScannedModels([first, second], []);
+  assert.equal(saved.catalog.length, 1);
+  assert.deepEqual(saved.catalog[0].colours, ['Red', 'Black']);
+  assert.ok(saved.items.every(item => item.catalogId === saved.catalog[0].id));
+  assert.ok(!('chassisNo' in saved.catalog[0]));
+  assert.equal(saved.catalog[0].defaultMfgYear, undefined);
 });
 
 test('explicit saved-product selection fills commercial defaults, preserving RC identifiers and weights', () => {

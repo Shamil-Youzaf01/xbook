@@ -172,6 +172,55 @@ try {
   await itemSelect.press('Enter');
   assert.equal(await itemSelect.inputValue(), 'Catalog spare 999');
   assert.equal(await results.count(), 0);
+  const itemIds = () => page.locator('.entry-item').evaluateAll(rows => rows.map(row => row.dataset.lineId));
+  const waitForSavedOrder = async expected => {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const response = await context.request.get(base + '/api/state/autoexport_multi_cases_registry_v2');
+      const { value } = await response.json();
+      if (value[0].items.map(item => item.id).join(',') === expected.join(',')) return;
+      await page.waitForTimeout(150);
+    }
+    assert.fail('Invoice order did not reach the database');
+  };
+  const originalOrder = await itemIds();
+  const firstGrip = button('Reorder line 1');
+  const secondGrip = button('Reorder line 2');
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await firstGrip.scrollIntoViewIfNeeded();
+  await secondGrip.scrollIntoViewIfNeeded();
+  const desktopStart = await firstGrip.boundingBox(), desktopEnd = await secondGrip.boundingBox();
+  await page.mouse.move(desktopStart.x + desktopStart.width / 2, desktopStart.y + desktopStart.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(desktopEnd.x + desktopEnd.width / 2, desktopEnd.y + desktopEnd.height / 2, { steps: 10 });
+  await page.mouse.up();
+  const swapped = [originalOrder[1], originalOrder[0], ...originalOrder.slice(2)];
+  assert.deepEqual(await itemIds(), swapped);
+  assert.deepEqual(await page.locator('.entry-detail-row').evaluateAll(rows => rows.map(row => row.dataset.lineId)), swapped);
+  await waitForSavedOrder(swapped);
+  await secondGrip.press('ArrowUp');
+  assert.deepEqual(await itemIds(), originalOrder);
+  await waitForSavedOrder(originalOrder);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await firstGrip.evaluate(el => {
+    el.scrollIntoView({ block: 'start' });
+    el.closest('.app-viewport').scrollTop -= 100;
+  });
+  const mobileStart = await firstGrip.boundingBox(), mobileEnd = await secondGrip.boundingBox();
+  const point = box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  assert.equal(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('[data-line-id]')?.dataset.lineId, point(mobileEnd)), originalOrder[1]);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point(mobileStart)] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [point(mobileEnd)] });
+  await page.locator('.entry-item[data-drop-target=true]').waitFor();
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  assert.deepEqual(await itemIds(), swapped);
+  await waitForSavedOrder(swapped);
+  await page.reload();
+  await firstGrip.waitFor();
+  assert.deepEqual(await itemIds(), swapped);
+  console.log('PASS reorder by mouse, keyboard and touch, preserving the row details and saved order.');
   assert.deepEqual(errors, []);
   console.log('PASS inline entry, saved colours, CSV, mobile and keyboard search in a 1,003-item catalog. Screenshots: ' + dir);
 } catch (error) { await page.screenshot({ path: path.join(dir, 'failure.png') }); console.log(await page.locator('[role=dialog]').innerText().catch(() => 'No dialog')); console.log('Failure screenshot: ' + dir); throw error; } finally { await browser.close(); }

@@ -451,3 +451,28 @@
     .invoice-add-form .primary-button { max-width: 45%; }
   }
 }
+
+@media screen {
+  .invoice-line-grip {
+    display: inline-grid;
+    place-items: center;
+    flex: 0 0 28px;
+    min-height: 32px;
+    border-radius: 4px;
+    color: var(--muted);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+  }
+  .invoice-line-grip:hover { background: var(--brand-subtle); color: var(--brand); }
+  [data-dragging=true] .invoice-line-grip { cursor: grabbing; }
+  .entry-table tr[data-dragging=true] > * { opacity: .55; }
+  .entry-table tr[data-drop-target=true] > * { background: var(--brand-subtle); }
+  .scan-documents { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .scan-documents button { flex: 0 0 auto; min-width: 104px; max-width: min(260px, 65vw); }
+  .scan-documents button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .scan-review .scan-remove { margin-bottom: 10px; min-height: 40px; }
+  @media (pointer: coarse) {
+    .invoice-line-grip { flex-basis: 44px; min-height: 44px; }
+  }
+}
