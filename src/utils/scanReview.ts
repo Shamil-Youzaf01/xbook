@@ -9,10 +9,17 @@ export interface ScanGroup { id: string; vehicle: VehicleItem; conflicts: Identi
 const financial = ['hsnCode', 'unitRate', 'freight', 'netWeight', 'grossWeight'];
 
 export function scanGroup(pages: ScanPage[], sourceName: string): ScanGroup {
-  const fields = parseRcText(pages.map(page => page.text).join('\n'));
+  const certificates = pages.filter(page => /temp[oe]r[oa]ry\s+certificate\s+of\s+registration/i.test(page.text));
+  const certificate = parseRcText(certificates.map(page => page.text).join('\n'));
+  const fields = parseRcText([...certificates, ...pages.filter(page => !certificates.includes(page))].map(page => page.text).join('\n'));
+  for (const key of ['make', 'modelName', 'colour', 'tempRegNo', 'registrationMonthYear'] as const) {
+    if (certificate[key]) fields[key] = certificate[key];
+  }
+  fields.grossWeight = fields.netWeight;
   const pageFields = pages.length > 1 ? pages.map(page => parseRcText(page.text)) : [fields];
   const conflicts: IdentityField[] = [];
   for (const key of ['chassisNo', 'engineNo'] as const) {
+    if (certificate[key]) { fields[key] = certificate[key]; continue; }
     const values = [...new Set(pageFields.map(page => page[key]).filter(Boolean))];
     if (values.length > 1) conflicts.push(key);
     fields[key] = values.length === 1 ? values[0] : '';
@@ -81,7 +88,7 @@ export function applyCatalog(group: ScanGroup, item: CatalogItem, fillMissingOnl
     if (!vehicle[key as keyof VehicleItem] && value) { Object.assign(vehicle, { [key]: value }); vehicle.fieldSources = { ...vehicle.fieldSources, [key]: 'catalog' }; }
   }
   if (vehicle.itemType === 'other' && item.itemType !== 'spare') vehicle.itemType = item.itemType;
-  const values = { hsCode: item.hsCode || '', hsnCode: item.hsnCode, unitRate: item.defaultRate, freight: item.defaultFreight, netWeight: item.defaultNetWeight, grossWeight: item.defaultGrossWeight };
+  const values = { hsCode: item.hsCode || '', hsnCode: item.hsnCode, unitRate: item.defaultRate, freight: item.defaultFreight, netWeight: item.defaultNetWeight, grossWeight: item.defaultNetWeight };
   for (const [key, value] of Object.entries(values)) {
     if (fillMissingOnly && !vehicle.missingFields?.includes(key) && vehicle[key as keyof VehicleItem] !== '') continue;
     if (['netWeight', 'grossWeight'].includes(key) && !vehicle.missingFields?.includes(key)) continue;

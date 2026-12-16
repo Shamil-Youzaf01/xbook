@@ -1,0 +1,17 @@
+temperory certificate of registration
+Synthetic OCR test data
+Temporary Registration Mark: TEST TEMP 123
+Maker's Name: Example Motors
+Maker's Model Name: Example 350
+Colour: BLUE
+Chassis Number: ME1TEST1234567890
+Under the provisions of the applicable sections, temporarily registered on 29th October 2026.
+
+--- PAGE BREAK ---
+
+Form 20 (Continuation)
+Month and Year of Manufacturer: 09/2026
+Cubic Capacity: 349.34 CC
+Engine Number: SAMPLEENG01
+Chassis Number: ME1TEST1234567892
+Unladen weight(kgs): 187

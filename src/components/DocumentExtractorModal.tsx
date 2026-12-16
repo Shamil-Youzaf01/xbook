@@ -4,7 +4,7 @@ import type { CatalogItem, ExportCase, VehicleItem } from '../types/exportTypes'
 import { isVehicleItem } from '../types/exportTypes';
 import { validateEngineNumber, normalizeEngineType } from '../utils/engineValidation';
 import { applyCatalog, matchCatalog, matchingScanProducts, scanGroup, type ScanGroup, type ScanPage } from '../utils/scanReview';
-import { checkDuplicates } from '../utils/vinValidator';
+import { checkDuplicates, vinError } from '../utils/vinValidator';
 import { FormField } from './FormField';
 import { RcDocumentPreview } from './RcDocumentPreview';
 import { SavedItemPicker } from './SavedItemPicker';
@@ -53,6 +53,9 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
   }
 
   function update(patch: Partial<VehicleItem>) {
+    const weight = patch.netWeight ?? patch.grossWeight;
+    if (weight !== undefined) patch = { ...patch, netWeight: weight, grossWeight: weight,
+      missingFields: patch.missingFields?.length ? ['netWeight', 'grossWeight'] : [] };
     const identityChanged = 'chassisNo' in patch || 'engineNo' in patch;
     changeDocument(active, document => ({
       ...document,
@@ -116,10 +119,17 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
 
   const engineError = current ? validateEngineNumber(current.vehicle.engineNo) : null;
   const identityReady = documents.length > 0 && documents.every(({ vehicle }) =>
-    vehicle.isVerified && vehicle.chassisNo.trim() && !validateEngineNumber(vehicle.engineNo));
+    vehicle.isVerified && vehicle.chassisNo.trim() && !vinError(vehicle.chassisNo, vehicle.itemType) && !validateEngineNumber(vehicle.engineNo));
 
   function save(verified: boolean) {
     if (busy || (verified && !identityReady)) return;
+    const invalidVin = documents.find(({ vehicle }) => vehicle.chassisNo && vinError(vehicle.chassisNo, vehicle.itemType));
+    if (invalidVin) {
+      setActive(invalidVin.id);
+      setMobilePanel('review');
+      setError(vinError(invalidVin.vehicle.chassisNo, invalidVin.vehicle.itemType) ?? '');
+      return;
+    }
     const invalid = documents.find(document => invalidDate(document.vehicle) ||
       (!document.catalogId && matchingScanProducts(document.vehicle, vehicleCatalog).length > 1));
     if (invalid) {
@@ -191,7 +201,7 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
           {current.conflicts.length > 0 && <p role="status" className="info-panel">Pages disagree on the {current.conflicts.map(key => key === 'chassisNo' ? 'chassis number' : 'engine number').join(' and ')}. Check the source and enter the correct details.</p>}
           <div className="form-grid scan-fields">
             <label className="field"><span>Vehicle category</span><select aria-label="Vehicle category" value={current.vehicle.itemType} onChange={event => update({ itemType: event.target.value as VehicleItem['itemType'] })}>{(['motorcycle', 'scooter', 'car', 'commercial', 'tractor', 'other'] as const).map(type => <option value={type} key={type}>{type === 'commercial' ? 'Commercial vehicle' : type[0].toUpperCase() + type.slice(1)}</option>)}</select></label>
-            {([['make', 'Manufacturer'], ['modelName', 'Model'], ['chassisNo', 'Chassis number'], ['engineNo', 'Engine Number'], ['tempRegNo', 'Registration number (NOC)'], ['colour', 'Colour'], ['cc', 'Capacity (CC)'], ['netWeight', 'Net Wt (KG)'], ['grossWeight', 'Gross Wt (KG)']] as const).map(([key, label]) => <div key={key} className={key === 'chassisNo' || key === 'engineNo' ? 'scan-wide-field' : undefined}><FormField label={label} type={key.endsWith('Weight') ? 'number' : 'text'} min={key.endsWith('Weight') ? 0 : undefined} value={current.vehicle.missingFields?.includes(key) ? '' : (current.vehicle[key] ?? '')} onChange={value => update({ [key]: key.endsWith('Weight') ? Number(value) : value, ...(key.endsWith('Weight') && value === '' ? { missingFields: [key] } : {}) })} /><small className="field-origin">{current.vehicle.fieldSources?.[key] === 'catalog' ? 'Saved product' : current.vehicle.fieldSources?.[key] === 'manual' ? 'Entered manually' : current.vehicle.fieldSources?.[key] ? 'From RC' : 'Not found · optional for draft'}</small></div>)}
+            {([['make', 'Manufacturer'], ['modelName', 'Model'], ['chassisNo', 'Chassis number'], ['engineNo', 'Engine Number'], ['tempRegNo', 'Registration number (NOC)'], ['colour', 'Colour'], ['cc', 'Capacity (CC)'], ['netWeight', 'Net Wt (KG)'], ['grossWeight', 'Gross Wt (KG)']] as const).map(([key, label]) => <div key={key} className={key === 'chassisNo' || key === 'engineNo' ? 'scan-wide-field' : undefined}><FormField label={label} error={key === 'chassisNo' && current.vehicle.chassisNo ? vinError(current.vehicle.chassisNo, current.vehicle.itemType) : undefined} type={key.endsWith('Weight') ? 'number' : 'text'} min={key.endsWith('Weight') ? 0 : undefined} value={current.vehicle.missingFields?.includes(key) ? '' : (current.vehicle[key] ?? '')} onChange={value => update({ [key]: key.endsWith('Weight') ? Number(value) : key === 'chassisNo' ? value.toUpperCase() : value, ...(key.endsWith('Weight') && value === '' ? { missingFields: [key] } : {}) })} /><small className="field-origin">{current.vehicle.fieldSources?.[key] === 'catalog' ? 'Saved product' : current.vehicle.fieldSources?.[key] === 'manual' ? 'Entered manually' : current.vehicle.fieldSources?.[key] ? 'From RC' : 'Not found · optional for draft'}</small></div>)}
             <MonthYearField label="Manufacturing month / year" value={current.vehicle.manufacturingMonthYear}
               onChange={manufacturingMonthYear => update({ manufacturingMonthYear })} />
             <MonthYearField label="Vehicle registration month / year" value={current.vehicle.registrationMonthYear}
@@ -199,7 +209,7 @@ export function DocumentExtractorModal({ isOpen, onClose, currentCase, catalog, 
             <label className="field"><span>Engine type</span><select aria-label="Engine type" value={normalizeEngineType(current.vehicle.engineType || '')} onChange={event => update({ engineType: event.target.value })}><option value="">Select later</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select></label>
           </div>
           {current.vehicle.engineNo && engineError && <p role="alert" className="field-error">{engineError}</p>}
-          <label className="checkbox-field verify-identity"><input type="checkbox" checked={Boolean(current.vehicle.isVerified)} disabled={!current.vehicle.chassisNo.trim() || Boolean(engineError)} onChange={event => update({ isVerified: event.target.checked })} /><span>I checked the chassis and engine numbers against the RC.</span></label>
+          <label className="checkbox-field verify-identity"><input type="checkbox" checked={Boolean(current.vehicle.isVerified)} disabled={!current.vehicle.chassisNo.trim() || Boolean(engineError || vinError(current.vehicle.chassisNo, current.vehicle.itemType))} onChange={event => update({ isVerified: event.target.checked })} /><span>I checked the chassis and engine numbers against the RC.</span></label>
           <div className="scan-product">
             <h3>Use a saved product</h3>
             <p className="muted">Fill HS, HSN, rate and freight from the item catalogue.</p>

@@ -1,3 +1,12 @@
+import type { ItemType } from '../types/exportTypes';
+
+export function vinError(value: string, type: ItemType) {
+  if (type !== 'car' && type !== 'motorcycle' && type !== 'scooter') return;
+  if (!value) return 'Enter the 17-character chassis number.';
+  if (/[^A-Z0-9]/.test(value)) return 'Use only letters A-Z and digits 0-9, without spaces or symbols.';
+  if (value.length !== 17) return 'Chassis number must be exactly 17 characters.';
+}
+
 export interface VinValidationResult {
   isValidVin17: boolean;
   warnings: string[];

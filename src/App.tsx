@@ -210,7 +210,7 @@ export default function App() {
       hsCode: item.hsCode || "",
       hsnCode: item.hsnCode,
       netWeight: item.defaultNetWeight,
-      grossWeight: item.defaultGrossWeight,
+      grossWeight: item.itemType === "spare" ? item.defaultGrossWeight : item.defaultNetWeight,
       unitRate: item.defaultRate,
       freight: item.defaultFreight,
       amount: item.defaultRate,

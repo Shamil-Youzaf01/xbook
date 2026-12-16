@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { vinError } from '../src/utils/vinValidator';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyCatalog, scanGroup, saveScannedModels } from '../src/utils/scanReview';
@@ -55,4 +57,30 @@ test('later-stage readiness requires LC and shipping data without preventing dra
   assert.ok(issues.some(issue => issue.includes('LC number')));
   assert.ok(issues.some(issue => issue.includes('vessel')));
   assert.ok(issues.some(issue => issue.includes('shipment dates')));
+});
+
+test('temporary certificate and Form 20 supply a single vehicle record', () => {
+  const text = readFileSync(new URL('./fixtures/temperory certificate of registration.txt', import.meta.url), 'utf8');
+  const pages = text.split('--- PAGE BREAK ---').map((text, i) => ({ number: i + 1, text }));
+  const { vehicle } = scanGroup(pages, 'example.pdf');
+  assert.equal(vehicle.tempRegNo, 'TEST TEMP 123');
+  assert.equal(vehicle.make, 'Example Motors');
+  assert.equal(vehicle.modelName, 'Example 350');
+  assert.equal(vehicle.colour, 'BLUE');
+  assert.equal(vehicle.chassisNo, 'ME1TEST1234567890');
+  assert.equal(vehicle.engineNo, 'SAMPLEENG01');
+  assert.equal(vehicle.registrationMonthYear, 'OCT-2026');
+  assert.equal(vehicle.manufacturingMonthYear, 'SEP-2026');
+  assert.equal(vehicle.cc, '349.34');
+  assert.equal(vehicle.netWeight, 187);
+  assert.equal(vehicle.grossWeight, 187);
+});
+
+test('VIN validation enforces the same 17-character format for cars, bikes, and scooters', () => {
+  for (const type of ['car', 'motorcycle', 'scooter'] as const) {
+    assert.equal(vinError('ME1TEST1234567890', type), undefined);
+    assert.match(vinError('ME1TEST123456789', type) ?? '', /exactly 17/);
+    assert.match(vinError('ME1TEST12345 78901', type) ?? '', /without spaces/);
+    assert.match(vinError('ME1TEST12345-78901', type) ?? '', /symbols/);
+  }
 });
