@@ -34,7 +34,7 @@ export function validateLineItems(items: ExportItem[]) {
   return [...new Set(errors)];
 }
 
-export function validateStageTransition(invoice: ExportCase, next: { commercialInvoiceDate: string; lcDate: string; blDate?: string; shipmentDate?: string }) {
+export function validateStageTransition(invoice: ExportCase, next: { commercialInvoiceDate: string; lcDate: string }) {
   const errors = validateLineItems(invoice.items);
   const proforma = parseDocumentDate(invoice.proformaDate);
   const commercial = parseDocumentDate(next.commercialInvoiceDate);
@@ -44,11 +44,5 @@ export function validateStageTransition(invoice: ExportCase, next: { commercialI
   if (!lc) errors.push('Enter a valid LC date in DD-MM-YYYY format.');
   if (proforma && commercial && commercial < proforma) errors.push('The commercial invoice date cannot be before the proforma date.');
   if (lc && commercial && lc > commercial) errors.push('The LC date cannot be after the commercial invoice date.');
-  if (next.blDate || next.shipmentDate) {
-    const bl = parseDocumentDate(next.blDate || ''); const shipment = parseDocumentDate(next.shipmentDate || '');
-    if (!bl) errors.push('Enter a valid BL date in DD-MM-YYYY format.');
-    if (!shipment) errors.push('Enter a valid shipment date in DD-MM-YYYY format.');
-    if (shipment && bl && bl < shipment) errors.push('The BL date cannot be before the shipment date.');
-  }
   return [...new Set(errors)];
 }

@@ -56,7 +56,7 @@ test('later-stage readiness requires LC and shipping data without preventing dra
   const issues = invoiceReadiness({ ...INITIAL_DEFAULT_CASE, stage: 'FINAL', lcDetails: { lcNo: '', lcDate: '' }, shippingDetails: { vesselName: '', containerNo: '', blNo: '' } });
   assert.ok(issues.some(issue => issue.includes('LC number')));
   assert.ok(issues.some(issue => issue.includes('vessel')));
-  assert.ok(issues.some(issue => issue.includes('shipment dates')));
+  assert.ok(!issues.some(issue => issue.includes('shipment dates')));
 });
 
 test('temporary certificate and Form 20 supply a single vehicle record', () => {

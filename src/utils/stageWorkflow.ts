@@ -6,10 +6,10 @@ export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase
   if (source.stage === 'FINAL') throw new Error('Final documents are already the last stage.');
   if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
   const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
-  if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim() || !changes.shippingDetails.blDate?.trim() || !changes.shippingDetails.shipmentDate?.trim())) throw new Error('Enter the vessel, container, BL number, BL date, and shipment date.');
+  if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim())) throw new Error('Enter the vessel, container and BL number.');
   const readiness = invoiceReadiness(source);
   if (readiness.length) throw new Error(readiness.join(' '));
-  const errors = validateStageTransition(source, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate, blDate: stage === 'FINAL' ? changes.shippingDetails.blDate : undefined, shipmentDate: stage === 'FINAL' ? changes.shippingDetails.shipmentDate : undefined });
+  const errors = validateStageTransition(source, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate });
   if (errors.length) throw new Error(errors.join(' '));
   return {
     ...structuredClone(source), ...changes,

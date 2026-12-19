@@ -16,10 +16,9 @@ export function invoiceDetailRows(invoice: ExportCase) {
     { id: 'transhipment', label: 'TRANSHIPMENT', value: invoice.routing.transhipment },
     ...(!proforma ? [
       { id: 'lc', label: 'LC NO / DATE', value: [invoice.lcDetails?.lcNo, invoice.lcDetails?.lcDate].filter(Boolean).join(' / ') },
-      { id: 'bl', label: 'BL NO / DATE', value: [shipping.blNo, shipping.blDate].filter(Boolean).join(' / ') },
+      { id: 'bl', label: 'BL NO', value: shipping.blNo || '' },
       { id: 'vessel', label: 'VESSEL NAME', value: shipping.vesselName || '' },
       { id: 'container', label: 'CONTAINER NO', value: shipping.containerNo || '' },
-      ...(invoice.stage === 'FINAL' ? [{ id: 'shipmentDate', label: 'SHIPMENT DATE', value: shipping.shipmentDate || '' }] : []),
     ] : []),
   ];
 }

@@ -41,7 +41,7 @@ test('weights use unit quantities for vehicles and spares independently of box c
   assert.equal(summary.fobAmount, 4110);
   assert.deepEqual(calculateItemWeights({ ...spare, units: 30, boxCount: 1 }), { netWeight: 135, grossWeight: 153 });
 });
-const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100', blDate: '10-11-2026', shipmentDate: '10-11-2026' };
+const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100' };
 
 test('register shows restored later stages without proformas and groups linked stages', () => {
   const customs = { ...proforma(), id: 'legacy-customs', stage: 'CUSTOMS' as const };

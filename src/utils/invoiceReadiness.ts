@@ -10,7 +10,6 @@ export function invoiceReadiness(invoice: ExportCase) {
   if (invoice.stage !== 'PROFORMA' && (!invoice.lcDetails?.lcNo.trim() || !parseDocumentDate(invoice.lcDetails?.lcDate || ''))) issues.push('Complete the LC number and date.');
   if (invoice.stage === 'FINAL') {
     if (!invoice.shippingDetails.vesselName.trim() || !invoice.shippingDetails.containerNo.trim() || !invoice.shippingDetails.blNo.trim()) issues.push('Complete the vessel, container and bill of lading number.');
-    if (!parseDocumentDate(invoice.shippingDetails.blDate || '') || !parseDocumentDate(invoice.shippingDetails.shipmentDate || '')) issues.push('Complete the bill of lading and shipment dates.');
   }
   invoice.items.forEach((item, index) => {
     if (item.missingFields?.filter(field => !['hsCode', 'hsnCode'].includes(field)).length) issues.push(`Item ${index + 1}: enter ${item.missingFields.filter(field => !['hsCode', 'hsnCode'].includes(field)).map(field => ({ unitRate: 'unit rate', netWeight: 'net weight', grossWeight: 'gross weight', hsnCode: 'HSN code' }[field] || field)).join(', ')}.`);
