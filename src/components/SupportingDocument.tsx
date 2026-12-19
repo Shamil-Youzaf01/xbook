@@ -33,7 +33,7 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
       result.push(<p key="lut-declaration" className="lut-declaration">{LUT_DECLARATION}<strong>{LUT_REFERENCE}</strong>{LUT_DECLARATION_END}</p>);
     } else if (kind === 'noc') {
       const vehicles = vehicle ? [vehicle] : invoice.items.filter(isVehicleItem);
-      const buyer = invoice.parties.buyer.name ? invoice.parties.buyer : invoice.parties.consignee;
+      const buyer = invoice.parties.consignee;
       const destination = invoice.routing.portOfDischarge || 'the destination country';
       result.push(<div key="noc-date" className="noc-date">{date}</div>);
       result.push(<div key="noc-to" className="noc-addressee"><p>TO,</p><strong>{buyer.name}</strong><p>{buyer.address}</p></div>);
@@ -42,7 +42,7 @@ export function SupportingDocument({ id, kind, invoice, vehicle, settings, compa
       result.push(<div key="noc-vehicles" className="noc-vehicle-list">{vehicles.map((item, index) => <div key={item.id} className="noc-vehicle"><strong>{vehicles.length > 1 ? `Vehicle ${index + 1}: ${item.modelName}` : item.modelName}</strong><ul><li>Vehicle Registration Number (India): <strong>{item.tempRegNo || '—'}</strong></li><li>Chassis Number: <strong>{item.chassisNo || '—'}</strong></li><li>Engine Number: <strong>{item.engineNo || '—'}</strong></li><li>Buyer: <strong>{buyer.name}</strong></li></ul></div>)}</div>);
       result.push(<div key="noc-declaration" className="noc-declaration"><p>We further declare that:</p><ol><li>The above-mentioned {vehicles.length === 1 ? 'vehicle has' : 'vehicles have'} been permanently removed from India and exported to {destination}.</li><li>The registration of the said {vehicles.length === 1 ? 'vehicle' : 'vehicles'} in India has been cancelled as per provisions of Section 55(4) of the Motor Vehicles Act, 1988.</li><li>There are no financial dues, liabilities, or objections pending against {vehicles.length === 1 ? 'this vehicle' : 'these vehicles'} in India.</li><li><strong>{invoice.parties.exporter.name}</strong> has no objection to the buyer, <strong>{buyer.name}</strong>, using/registering the said {vehicles.length === 1 ? 'vehicle' : 'vehicles'} in their country.</li></ol></div>);
       result.push(<p key="noc-purpose" className="noc-paragraph">This certificate is issued upon request of the buyer for their official use.</p>);
-      result.push(<div key="noc-closing" className="noc-closing"><p>Yours faithfully,</p><p>For <strong>{invoice.parties.exporter.name}</strong></p><div className="noc-signature-space" /><strong>{(company.signatoryTitle || 'Authorized Signatory').toUpperCase()}</strong></div>);
+      result.push(<div key="noc-closing" className="noc-closing"><p>Yours faithfully,</p><p>For <strong>{invoice.parties.exporter.name}</strong></p><div className="noc-signature-space" /></div>);
     } else {
       const vehicles = invoice.items.filter(isVehicleItem);
       result.push(<div key="bc-date" className="bc-date"><strong>DATE: {date}</strong></div>);

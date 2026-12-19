@@ -156,7 +156,7 @@
   .reference-invoice { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .invoice-sheet { page: invoice; width: 210mm; height: 297mm; margin: 0; border: 0; box-shadow: none; break-after: page; page-break-after: always; }
   .invoice-sheet:last-child { break-after: auto; page-break-after: auto; }
-  .lut-bundle > .supporting-document + .supporting-document { break-before: page; }
+  .certificate-bundle > .supporting-document + .supporting-document { break-before: page; }
   .reference-goods-table tr, .reference-summary, .reference-bank-declaration { break-inside: avoid; }
   .reference-goods-table thead { display: table-header-group; }
   .invoice-letterhead, .reference-blue-strip, .reference-continuation-strip { print-color-adjust: exact; -webkit-print-color-adjust: exact; }

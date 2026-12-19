@@ -105,6 +105,12 @@ try {
   assert.equal(settings.headerImage.width,2291); assert.equal(settings.footerImage.height,118); log('7 pt default and both letterhead image uploads saved');
   await nav('Consignees'); assert.equal(await page.locator('.data-table th').filter({hasText: /^Contact$/}).count(),0); await button('Add consignee').click(); assert.equal(await field('Phone').count(),0); assert.equal(await field('Email').count(),0); await button('Close').click(); log('Consignee form and directory omit phone and email');
   await nav('Items'); await button('Add item').click(); await field('Item type').selectOption('car'); await field('Item / model name').fill('USED QA CAR'); await field('Make / manufacturer').fill('QA MOTORS'); await field('HSN code').fill('8703'); await field('CC').fill('2500'); await field('Engine type').selectOption('DIESEL ENGINE'); await field('Default unit rate').fill('1250.50'); await button('Save item').click(); await page.waitForFunction(async () => { const response = await fetch('/api/state/autoexport_master_item_catalog_v1'); return response.ok && (await response.json()).value.some(item => item.name === 'USED QA CAR'); });
+  await nav('Consignees');
+  const parties = await databaseValue('autoexport_consignees_v1');
+  await page.getByRole('button', { name: 'Edit ' + parties[0].name, exact: true }).click();
+  await field('Bank / buyer name').fill('QA DOCUMENT BANK');
+  await field('Bank / buyer address').fill('QA BANK ADDRESS');
+  await button('Save consignee').click();
   await nav('Invoices'); await button('Create invoice').click(); const savedConsignees = await databaseValue('autoexport_consignees_v1'); await page.getByLabel('Search saved consignees').fill(savedConsignees[0].name); await page.locator('.consignee-search-results button').first().click(); await page.locator('.modal-card button[type=submit]').click();
   const catalog = await databaseValue('autoexport_master_item_catalog_v1');
   const bike = catalog.find(item => item.itemType === 'motorcycle'); const car = { name: 'USED QA CAR' }; const spare = catalog.find(item => item.itemType === 'spare');
@@ -175,7 +181,45 @@ try {
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
-  await button('Beneficiary certificate').click(); const certificate=await page.locator('.document-preview').textContent(); assert.ok(certificate.includes('QA-LC-123') && certificate.includes('MV QA VESSEL') && certificate.includes('22-11-2026')); assert.equal(await page.locator('[data-artifact-id^="noc:"]').count(),2); await checkPages(); await downloadStage(4,'final'); log('Individual vehicle NOCs and Beneficiary Certificate contain complete shipment details and preserve earlier versions'); await downloadPowerPoint('Download all PPTX (4)', 4, 'final-set');
+  assert.equal(final.parties.buyer.name, 'QA DOCUMENT BANK');
+  const nocBundle = page.locator('[data-artifact-id="noc"]');
+  assert.equal(await nocBundle.count(), 1);
+  const nocDocuments = nocBundle.locator('.certificate-bundle > .supporting-document');
+  assert.equal(await nocDocuments.count(), 2);
+  for (const noc of await nocDocuments.all()) {
+    const sheets = noc.locator('article.invoice-sheet');
+    const addressee = sheets.locator('.noc-addressee');
+    assert.equal(await addressee.locator('strong').textContent(), final.parties.consignee.name);
+    assert.equal(await addressee.locator('p').last().textContent(), final.parties.consignee.address);
+    assert.equal(await sheets.locator('.noc-vehicle li').last().textContent(), 'Buyer: ' + final.parties.consignee.name);
+    assert.ok((await sheets.allTextContents()).join(' ').includes(final.parties.consignee.name));
+    assert.ok(!(await sheets.allTextContents()).join(' ').includes('QA DOCUMENT BANK'));
+    assert.equal(await sheets.locator('.noc-closing').textContent(), 'Yours faithfully,For ' + final.parties.exporter.name);
+  }
+  log('NOC addressee and buyer use the consignee even when the commercial invoice has a separate bank buyer');
+  await button('NOC certificates (2)').click();
+  const nocPageCount = await nocBundle.locator('article.invoice-sheet').count();
+  assert.equal(nocPageCount, 2);
+  for (const [index, sheet] of (await nocBundle.locator('article.invoice-sheet').all()).entries()) {
+    assert.ok((await sheet.textContent()).includes(final.items.filter(item => item.itemType !== 'spare')[index].chassisNo));
+  }
+  const nocDownload = page.waitForEvent('download');
+  await button('Download this PDF').click();
+  const nocFile = await nocDownload;
+  const nocPath = path.join(directory, nocFile.suggestedFilename());
+  await nocFile.saveAs(nocPath);
+  assert.equal(pdfPageCount(fs.readFileSync(nocPath)), nocPageCount);
+  await downloadPowerPoint('Download this PPTX', 1, 'combined-noc');
+  await button('Beneficiary certificate').click();
+  const certificate = await page.locator('.document-preview').textContent();
+  assert.ok(certificate.includes('QA-LC-123') && certificate.includes('MV QA VESSEL') && certificate.includes('22-11-2026'));
+  await checkPages();
+  const finalPack = await downloadStage(3, 'final');
+  const combinedNocs = Object.entries(finalPack).filter(([filename]) => filename.endsWith('_NOC.pdf'));
+  assert.equal(combinedNocs.length, 1);
+  assert.equal(pdfPageCount(combinedNocs[0][1]), nocPageCount);
+  log('One NOC per vehicle page in the combined PDF and final document pack');
+  await downloadPowerPoint('Download all PPTX (3)', 3, 'final-set');
   await page.screenshot({ path:path.join(directory,'final-workflow.png') });
   await page.reload(); await nav('Invoices'); await page.locator('.invoice-link').first().click(); await button('Invoice details').click(); assert.equal(await page.locator('.custom-detail-field input[type=text]').first().inputValue(),'EXPORT REFERENCE'); log('Workflow and custom print fields survive reload');
   await nav('Invoices'); assert.equal(await page.locator('.invoice-link').filter({ hasText:'EXP-' }).count(),0); await page.locator('.invoice-link').filter({ hasText:'006-26-27' }).first().click(); await preview();
@@ -187,7 +231,7 @@ try {
   await downloadPowerPoint('Download this PPTX', 1, 'multipage-invoice');
   for (const viewport of [{width:390,height:844}, {width:768,height:1024}, {width:1440,height:1050}]) {
     await page.setViewportSize(viewport);
-    const layout = await page.locator('.document-download-actions').evaluate(root => ({width: root.getBoundingClientRect().width, buttons: [...root.querySelectorAll('button')].map(b => { const r = b.getBoundingClientRect(); return {width:r.width, height:r.height, pack:b.classList.contains('document-pack-button')}; })}));
+    const layout = await page.locator('.document-download-actions').evaluate(root => ({width: root.getBoundingClientRect().width, buttons: [...root.querySelectorAll('button')].map(b => { return {width:b.offsetWidth, height:b.offsetHeight, pack:b.classList.contains('document-pack-button')}; })}));
     assert.equal(layout.buttons.length,6); const secondary = layout.buttons.filter(button=>!button.pack); assert.ok(Math.max(...secondary.map(b=>b.width)) - Math.min(...secondary.map(b=>b.width)) < 1); assert.ok(layout.buttons.every(b=>b.height>=44));
   }
   log('Download controls have consistent secondary widths, a prominent document pack, and usable touch heights across viewports');
