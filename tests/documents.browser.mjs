@@ -122,7 +122,7 @@ try {
     await page.getByRole('listbox', { name: 'Matching items' }).getByRole('option').filter({ hasText: item.name }).first().click();
     await button('Add item').click();
   }
-  for (const [index,item] of [bike,car].entries()) { const row = page.locator('.data-table tbody tr').filter({ hasText:item.name }); await row.getByRole('button',{ name:/Edit line/ }).click(); await field('Chassis number').fill(index ? 'MA1QA123456789012' : 'ME3QA123456789012'); await field('Engine number').fill(`QA-ENGINE-${index+1}`); await field('Manufacturing month / year').fill('10-2026'); await page.getByLabel('I checked chassis and engine numbers against the RC.').check(); await button('Save line item').click(); }
+  for (const [index,item] of [bike,car].entries()) { const row = page.locator('.data-table tbody tr').filter({ hasText:item.name }); await row.getByRole('button',{ name:/Edit line/ }).click(); await field('Chassis number').fill(index ? 'MA1QA123456789012' : 'ME3QA123456789012'); await field('Engine number').fill(`QA-ENGINE-${index+1}`); if (!index) await field('Model').fill('QA MOTORCYCLE'); await field('Manufacturing month / year').fill('10-2026'); await page.getByLabel('I checked chassis and engine numbers against the RC.').check(); await button('Save line item').click(); }
   await page.getByLabel('Quantity line 3', { exact: true }).fill('2');
   await page.getByLabel('Quantity line 3', { exact: true }).blur();
   await button('Reorder line 3').press('ArrowUp');
@@ -134,6 +134,7 @@ try {
   assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),2); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
   const printed = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  assert.deepEqual(await printed.locator('.reference-vehicle-row .reference-description > strong').allTextContents(), ['USED QA MOTORCYCLE', 'USED QA CAR']);
   assert.equal(await printed.locator('.reference-spare-row .reference-weights').count(), 0);
   assert.equal(await printed.locator('.reference-spare-row .reference-description > strong').count(), 0);
   assert.ok(!(await printed.locator('.reference-total-line').textContent()).includes('BOX'));
@@ -188,6 +189,7 @@ try {
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); let saved = await data(); assert.equal(saved.filter(c=>c.sourceInvoiceId === original.id).length,1); const customs = saved.find(c=>c.stage==='CUSTOMS' && c.sourceInvoiceId === original.id); assert.ok(customs); assert.deepEqual(customs.shippingDetails,{vesselName:'',containerNo:'',blNo:''}); assert.equal(saved.find(c=>c.id===original.id).stage,'PROFORMA');
   assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'COMMERCIAL INVOICE & PACKAGING LIST'); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-LC-123')); assert.equal(await page.locator('[data-artifact-id]').count(),1); await checkPages(); await downloadStage(1,'customs'); log('Approved proforma copied to customs with LC and blank shipping fields');
   const customsPrint = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  assert.deepEqual(await customsPrint.locator('.reference-vehicle-row .reference-description > strong').allTextContents(), ['QA MOTORCYCLE', 'QA CAR']);
   assert.equal(await customsPrint.locator('.reference-spare-row .reference-weights').count(), 1);
   assert.match(await customsPrint.locator('.reference-spare-row .reference-description > strong').textContent(), /BOX/);
   assert.deepEqual(await customsPrint.locator('.reference-total-weights span').allTextContents(), [
@@ -197,6 +199,9 @@ try {
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
+  const finalVehicleNames = await page.locator('.document-preview article.invoice-sheet .reference-vehicle-row .reference-description > strong').allTextContents();
+  assert.deepEqual(finalVehicleNames, ['USED QA MOTORCYCLE', 'USED QA CAR']);
+  assert.equal(await page.locator('.document-preview article.invoice-sheet .reference-spare-row .reference-description > p').first().textContent(), spare.name);
   assert.equal(final.parties.buyer.name, 'QA DOCUMENT BANK');
   const nocBundle = page.locator('[data-artifact-id="noc"]');
   assert.equal(await nocBundle.count(), 1);
