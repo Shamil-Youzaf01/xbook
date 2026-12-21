@@ -51,16 +51,16 @@ function ColumnHeadings({ currency }: { currency: string }) {
   return <thead><tr><th>SL.NO</th><th colSpan={2}>DESCRIPTION OF GOODS</th><th>FREIGHT<br />{currency}</th><th>RATE / UNIT<br />{currency}</th><th>AMOUNT<br />{currency}</th></tr></thead>;
 }
 
-function ItemRow({ line, symbol, showEngine, showUsed, customs }: { customs: boolean; line: InvoiceLine; symbol: string; showEngine: boolean; showUsed: boolean }) {
+function ItemRow({ line, symbol, showEngine, showUsed, customs, proforma }: { customs: boolean; proforma: boolean; line: InvoiceLine; symbol: string; showEngine: boolean; showUsed: boolean }) {
   const { item, index } = line;
   const vehicle = isVehicleItem(item);
   const name = vehicle ? item.modelName : item.description;
   const description = showUsed && vehicle ? `USED ${name.trimStart().replace(/^used\b\s*/i, '')}` : name;
   const rate = formatCurrency(item.unitRate, symbol);
   return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
-    <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong><div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div></td>
+    <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong>{(vehicle || !proforma) && <div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div>}</td>
     <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'UNIT' : 'UNITS'}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
-    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p><strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
+    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p>{!proforma && <strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>}{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
   </tr>;
 }
@@ -68,13 +68,20 @@ function ItemRow({ line, symbol, showEngine, showUsed, customs }: { customs: boo
 function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyInfo }) {
   const totals = calculateCaseSummary(invoice);
   const money = (amount: number) => `${amount < 0 ? '-' : ''}${formatCurrency(Math.abs(amount), invoice.currencySymbol)}`;
-  const vehicleName = invoice.items.filter(isVehicleItem).every(item => item.itemType === 'motorcycle') ? 'BIKES' : 'VEHICLES';
-  const quantitySummary = [totals.vehicleCount ? `${totals.vehicleCount} ${vehicleName}` : '', totals.totalBoxes ? `${totals.totalBoxes} BOXES` : ''].filter(Boolean).join(' & ') || `${totals.totalUnits} ${totals.totalUnits === 1 ? 'UNIT' : 'UNITS'}`;
+  const proforma = invoice.stage === 'PROFORMA';
+  const vehicles = invoice.items.filter(isVehicleItem);
+  const weightTotals = proforma ? calculateCaseSummary({ ...invoice, items: vehicles }) : totals;
+  const spareUnits = totals.totalUnits - totals.vehicleCount;
+  const spareSummary = proforma
+    ? spareUnits ? `${spareUnits} SPARE PART${spareUnits === 1 ? '' : 'S'}` : ''
+    : totals.totalBoxes ? `${totals.totalBoxes} BOXES` : '';
+  const vehicleName = vehicles.every(item => item.itemType === 'motorcycle') ? 'BIKES' : 'VEHICLES';
+  const quantitySummary = [totals.vehicleCount ? `${totals.vehicleCount} ${vehicleName}` : '', spareSummary].filter(Boolean).join(' & ') || `${totals.totalUnits} ${totals.totalUnits === 1 ? 'UNIT' : 'UNITS'}`;
   const banks = [ ['A/C NAME', invoice.bankDetails.acName], ['ACCOUNT NUMBER', invoice.bankDetails.accountNumber], ['BANK NAME', invoice.bankDetails.bankName], ['IFSC CODE', invoice.bankDetails.ifscCode], ['SWIFT CODE', invoice.bankDetails.swiftCode], ['BRANCH ADDRESS', invoice.bankDetails.branchAddress] ];
   return <section className="reference-summary">
     <table className="reference-goods-table reference-total-table"><ColumnWidths /><tbody>
       <tr className="reference-total-line"><td colSpan={3}>TOTAL : {quantitySummary}</td><td>{money(totals.totalFreight)}</td><td /><td>{money(totals.lineTotal)}</td></tr>
-      <tr><td colSpan={2} className="reference-total-weights"><div><strong>TOTAL NET WT.</strong><span>{formatWeight(totals.totalNetWeight)} KGS</span></div><div><strong>TOTAL GROSS WT.</strong><span>{formatWeight(totals.totalGrossWeight)} KGS</span></div></td><td><strong>DESCRIPTION:</strong></td><td colSpan={3} className="reference-financials"><strong>BREAK UP IN {invoice.currencySymbol}</strong><dl><div><dt>FOB</dt><dd>{money(totals.fobAmount)}</dd></div><div><dt>FREIGHT</dt><dd>{money(totals.totalFreight)}</dd></div><div><dt>ROUND OFF</dt><dd>{money(totals.roundOff)}</dd></div></dl></td></tr>
+      <tr><td colSpan={2} className="reference-total-weights">{(!proforma || vehicles.length > 0) && <><div><strong>{proforma ? 'TOTAL VEHICLE NET WT.' : 'TOTAL NET WT.'}</strong><span>{formatWeight(weightTotals.totalNetWeight)} KGS</span></div><div><strong>{proforma ? 'TOTAL VEHICLE GROSS WT.' : 'TOTAL GROSS WT.'}</strong><span>{formatWeight(weightTotals.totalGrossWeight)} KGS</span></div></>}</td><td><strong>DESCRIPTION:</strong></td><td colSpan={3} className="reference-financials"><strong>BREAK UP IN {invoice.currencySymbol}</strong><dl><div><dt>FOB</dt><dd>{money(totals.fobAmount)}</dd></div><div><dt>FREIGHT</dt><dd>{money(totals.totalFreight)}</dd></div><div><dt>ROUND OFF</dt><dd>{money(totals.roundOff)}</dd></div></dl></td></tr>
       <tr className="reference-grand-total"><td colSpan={5}>TOTAL CNF VALUE :</td><td>{money(totals.cnfTotal)}</td></tr>
       {['USD', 'US $'].includes(invoice.currency.toUpperCase()) && <tr><td colSpan={6} className="reference-amount-words">AMOUNT IN WORDS: {numberToWordsUSD(totals.cnfTotal)}</td></tr>}
     </tbody></table>
@@ -136,12 +143,12 @@ export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) 
     <div className="reference-invoice invoice-measure no-print" style={style} ref={probe} aria-hidden="true"><div className="invoice-sheet">
       <div data-measure-first><Letterhead invoice={invoice} settings={settings} /><InvoiceDetails invoice={invoice} /></div>
       <div data-measure-continuation><Letterhead invoice={invoice} settings={settings} /></div>
-      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
+      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
       <Summary invoice={invoice} company={company} /><PageFooter page={1} total={1} settings={settings} />
     </div></div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>{pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`Invoice page ${index + 1} of ${pages.length}`}>
         <div className="invoice-page-main">{invoiceReadiness(invoice).length > 0 && <div className="draft-watermark">DRAFT - FOR REVIEW</div>}<Letterhead invoice={invoice} settings={settings} />{index === 0 && <InvoiceDetails invoice={invoice} />}
-          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
+          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} showUsed={invoice.stage === 'PROFORMA' || invoice.stage === 'CUSTOMS'} />)}</tbody></table>
           {page.summary && <Summary invoice={invoice} company={company} />}
         </div><PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}</div>

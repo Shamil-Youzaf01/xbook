@@ -1,3 +1,4 @@
+import { calculateCaseSummary, formatWeight } from '../src/utils/calculations.ts';
 import { INITIAL_CATALOG } from '../src/data/defaultCatalog.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -133,6 +134,14 @@ try {
   assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),2); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
   const printed = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  assert.equal(await printed.locator('.reference-spare-row .reference-weights').count(), 0);
+  assert.equal(await printed.locator('.reference-spare-row .reference-description > strong').count(), 0);
+  assert.ok(!(await printed.locator('.reference-total-line').textContent()).includes('BOX'));
+  assert.ok((await printed.locator('.reference-total-line').textContent()).includes('2 SPARE PARTS'));
+  const vehicleTotals = calculateCaseSummary({ ...original, items: original.items.filter(item => item.itemType !== 'spare') });
+  assert.deepEqual(await printed.locator('.reference-total-weights span').allTextContents(), [
+    formatWeight(vehicleTotals.totalNetWeight) + ' KGS', formatWeight(vehicleTotals.totalGrossWeight) + ' KGS',
+  ]);
   const printedOrder = await printed.locator('[data-invoice-line]').evaluateAll(rows => rows.map(row => row.dataset.invoiceLine));
   assert.deepEqual(printedOrder, original.items.map(item => item.id));
   assert.equal(original.items[0].itemType, 'spare');
@@ -178,6 +187,13 @@ try {
   await button('Create customs documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('18-11-2026'); await field('LC number / code').fill('QA-LC-123'); await field('LC date (DD-MM-YYYY)').fill('15-11-2026'); await page.getByLabel('The proforma is approved and the LC has been received.').check(); await button('Create customs set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); let saved = await data(); assert.equal(saved.filter(c=>c.sourceInvoiceId === original.id).length,1); const customs = saved.find(c=>c.stage==='CUSTOMS' && c.sourceInvoiceId === original.id); assert.ok(customs); assert.deepEqual(customs.shippingDetails,{vesselName:'',containerNo:'',blNo:''}); assert.equal(saved.find(c=>c.id===original.id).stage,'PROFORMA');
   assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'COMMERCIAL INVOICE & PACKAGING LIST'); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-LC-123')); assert.equal(await page.locator('[data-artifact-id]').count(),1); await checkPages(); await downloadStage(1,'customs'); log('Approved proforma copied to customs with LC and blank shipping fields');
+  const customsPrint = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  assert.equal(await customsPrint.locator('.reference-spare-row .reference-weights').count(), 1);
+  assert.match(await customsPrint.locator('.reference-spare-row .reference-description > strong').textContent(), /BOX/);
+  assert.deepEqual(await customsPrint.locator('.reference-total-weights span').allTextContents(), [
+    formatWeight(calculateCaseSummary(customs).totalNetWeight) + ' KGS',
+    formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
+  ]);
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
