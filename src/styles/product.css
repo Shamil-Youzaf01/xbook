@@ -465,6 +465,17 @@
     user-select: none;
   }
   .invoice-line-grip:hover { background: var(--brand-subtle); color: var(--brand); }
+  .freight-allocation { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 16px; margin: 16px 0; }
+  .freight-allocation-summary { flex: 1 1 180px; min-width: 0; }
+  .freight-allocation-summary h2 { font-weight: 650; font-size: 15px; margin-bottom: 6px; }
+  .freight-allocation-summary p + p { margin-top: 3px; }
+  .freight-allocation-summary strong { color: var(--text); font-variant-numeric: tabular-nums; }
+  .freight-allocation-form { display: flex; flex-wrap: wrap; align-items: end; flex: 1 1 340px; gap: 8px; min-width: 0; }
+  .freight-allocation-form .field { flex: 1 1 150px; min-width: 0; }
+  .freight-allocation-form button { min-height: 44px; }
+  .freight-allocation > [role=alert] { flex-basis: 100%; }
+  .select-all-lines { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+  .select-all-lines input { width: 16px; height: 16px; accent-color: var(--brand); }
   [data-dragging=true] .invoice-line-grip { cursor: grabbing; }
   .entry-table tr[data-dragging=true] > * { opacity: .55; }
   .entry-table tr[data-drop-target=true] > * { background: var(--brand-subtle); }

@@ -46,7 +46,9 @@ function InvoiceColourField({ value, options, onChange }: {
 
 export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) => void; onUpdateFreightTotal: (total?: number) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
   const [draft, setDraft] = useState<ExportItem | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selectedIds, setSelected] = useState<string[]>([]);
+  const selected = currentCase.items.filter(item => selectedIds.includes(item.id)).map(item => item.id);
+  const allSelected = currentCase.items.length > 0 && selected.length === currentCase.items.length;
   const [bulkRate, setBulkRate] = useState('');
   const [bulkFreight, setBulkFreight] = useState('');
   const lineCount = useRef(currentCase.items.length);
@@ -124,18 +126,28 @@ export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal,
   }
   return <div className="page-content">
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
-    {!locked && <div className="bulk-edit-bar">
-      <FormField label={`Total freight (${currentCase.currency})`} type="number" min={0}
-        value={freightInput} onChange={setFreightInput} />
-      <button type="button" className="primary-button" disabled={!validFreightInput}
-        onClick={() => { onUpdateFreightTotal(Number(freightInput)); setFreightInput(String(Math.round(Number(freightInput) * 100) / 100)); setBulkFreight(''); }}>
-        {automaticFreight ? 'Update total freight' : 'Allocate freight'}
-      </button>
-      {automaticFreight && <button type="button" className="text-button" onClick={() => onUpdateFreightTotal(undefined)}>Use line freight</button>}
-      <p className="muted">Total FOB {money(summary.fobAmount)}{automaticFreight && summary.fobAmount > 0
-        ? ` ? Freight per dollar ${(freightTotal / summary.fobAmount).toFixed(6)}` : ''}</p>
+    {!locked && <section className="surface freight-allocation" aria-labelledby="freight-allocation-title">
+      <div className="freight-allocation-summary">
+        <h2 id="freight-allocation-title">Freight allocation</h2>
+        <p className="muted">Total FOB <strong>{money(summary.fobAmount)}</strong></p>
+        {automaticFreight && summary.fobAmount > 0 && <p className="muted">Freight per dollar <strong>{(freightTotal / summary.fobAmount).toFixed(6)}</strong></p>}
+      </div>
+      <form className="freight-allocation-form" onSubmit={event => {
+        event.preventDefault();
+        if (!validFreightInput) return;
+        onUpdateFreightTotal(Number(freightInput));
+        setFreightInput(String(Math.round(Number(freightInput) * 100) / 100));
+        setBulkFreight('');
+      }}>
+        <FormField label={`Total freight (${currentCase.currency})`} type="number" min={0}
+          value={freightInput} onChange={setFreightInput} />
+        <button type="submit" className="primary-button" disabled={!validFreightInput}>
+          {automaticFreight ? 'Update total freight' : 'Allocate freight'}
+        </button>
+        {automaticFreight && <button type="button" className="text-button" onClick={() => onUpdateFreightTotal(undefined)}>Use line freight</button>}
+      </form>
       {allocationPending && <p className="field-error" role="alert">Enter item rates and quantities to allocate {money(freightTotal)} freight.</p>}
-    </div>}
+    </section>}
     {locked && <div className="info-panel mb-5 lock-panel">
       <p><strong>Issued document set.</strong> To make changes, open the three-dot menu in the invoice register and choose Create corrected draft.</p>
     </div>}
@@ -145,6 +157,12 @@ export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal,
     <div className="surface">
       <div className="table-toolbar">
         <h2 id="invoice-lines-title" className="font-semibold text-sm">Invoice line items</h2>
+        {!locked && currentCase.items.length > 0 && <label className="select-all-lines">
+          <input type="checkbox" aria-label="Select all items" checked={allSelected}
+            ref={element => { if (element) element.indeterminate = selected.length > 0 && !allSelected; }}
+            onChange={event => setSelected(event.target.checked ? currentCase.items.map(item => item.id) : [])} />
+          <span>Select all</span>
+        </label>}
         {!locked && <span className="muted">Changes are saved to this invoice</span>}
       </div>
       {currentCase.items.length > 0 && <div className="entry-table-wrap">

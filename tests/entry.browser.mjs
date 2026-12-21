@@ -221,6 +221,18 @@ try {
   await firstGrip.waitFor();
   assert.deepEqual(await itemIds(), swapped);
   console.log('PASS reorder by mouse, keyboard and touch, preserving the row details and saved order.');
+  const selectAll = page.getByRole('checkbox', { name: 'Select all items', exact: true });
+  const lineCheckboxes = page.getByRole('checkbox', { name: /^Select line \d+$/ });
+  await selectAll.check();
+  assert.ok((await lineCheckboxes.evaluateAll(inputs => inputs.map(input => input.checked))).every(Boolean));
+  await lineCheckboxes.first().uncheck();
+  assert.ok(await selectAll.evaluate(input => input.indeterminate));
+  await selectAll.click();
+  assert.ok(await selectAll.isChecked());
+  await selectAll.uncheck();
+  assert.ok((await lineCheckboxes.evaluateAll(inputs => inputs.map(input => input.checked))).every(value => !value));
+  assert.ok(await page.getByRole('region', { name: 'Freight allocation' }).getByLabel(/^Total freight \(/).isVisible());
+  console.log('PASS mobile select all, partial selection, deselection and dedicated freight section.');
   assert.deepEqual(errors, []);
   console.log('PASS inline entry, saved colours, CSV, mobile and keyboard search in a 1,003-item catalog. Screenshots: ' + dir);
 } catch (error) { await page.screenshot({ path: path.join(dir, 'failure.png') }); console.log(await page.locator('[role=dialog]').innerText().catch(() => 'No dialog')); console.log('Failure screenshot: ' + dir); throw error; } finally { await browser.close(); }
