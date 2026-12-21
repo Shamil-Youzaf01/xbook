@@ -23,6 +23,35 @@ export function calculateItemAmounts(item: ExportItem) {
   return { fobAmount, freight, amount: Math.round((fobAmount + freight) * 100) / 100 };
 }
 
+export function isValidFreightTotal(total: number): boolean {
+  return Number.isFinite(total) && total >= 0 && Number.isSafeInteger(Math.round(total * 100));
+}
+
+// Allocate whole cents by FOB share, then distribute the residual cents by
+// largest remainder. Equal remainders use stable line IDs.
+export function allocateFreight(items: ExportItem[], total: number): ExportItem[] {
+  const weights = items.map(item => Math.round(calculateItemAmounts(item).fobAmount * 100));
+  const valid = isValidFreightTotal(total) && weights.every(weight => Number.isSafeInteger(weight) && weight >= 0);
+  const totalWeight = valid ? weights.reduce((sum, weight) => sum + BigInt(weight), 0n) : 0n;
+  const allocations = items.map((item, index) => {
+    const numerator = totalWeight > 0n ? BigInt(Math.round(total * 100)) * BigInt(weights[index]) : 0n;
+    return { index, id: item.id, cents: totalWeight > 0n ? numerator / totalWeight : 0n,
+      remainder: totalWeight > 0n ? numerator % totalWeight : 0n };
+  });
+  if (totalWeight > 0n) {
+    const remaining = Number(BigInt(Math.round(total * 100)) - allocations.reduce((sum, line) => sum + line.cents, 0n));
+    const ranked = [...allocations].sort((a, b) => a.remainder === b.remainder
+      ? a.id.localeCompare(b.id) : a.remainder > b.remainder ? -1 : 1);
+    for (const line of ranked.slice(0, remaining)) line.cents++;
+  }
+  return items.map((item, index) => ({
+    ...item,
+    freight: Number(allocations[index].cents) / 100,
+    amount: calculateItemAmounts(item).fobAmount,
+    missingFields: item.missingFields?.filter(field => field !== 'freight'),
+  }));
+}
+
 export function calculateItemWeights(item: ExportItem) {
   const quantity = Number(item.units) || 0;
   return {

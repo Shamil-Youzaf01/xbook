@@ -127,9 +127,22 @@ try {
   await page.getByLabel('Quantity line 3', { exact: true }).blur();
   await button('Reorder line 3').press('ArrowUp');
   await button('Reorder line 2').press('ArrowUp');
+  await page.getByLabel(/^Total freight \(/).fill('400');
+  await button('Allocate freight').click();
+  assert.equal(await page.getByLabel('Freight line 1', { exact: true }).count(), 0);
+  await page.getByLabel('Rate line 2', { exact: true }).fill('1842');
+  await page.getByLabel('Rate line 2', { exact: true }).blur();
   await button('Invoice details').click(); await field('Proforma date (DD-MM-YYYY)').fill('12-11-2026');
   await page.getByLabel('GST',{ exact:true }).uncheck(); await button('Create field').click(); await field('Field name').fill('EXPORT REFERENCE'); await field('Field value').fill('QA-REFERENCE-42'); await button('Save invoice details').click();
   const original = (await data())[0]; assert.equal(original.stage,'PROFORMA');
+  assert.equal(original.allocatedFreightTotal, 400);
+  const allocatedSummary = calculateCaseSummary(original);
+  assert.equal(allocatedSummary.totalFreight, 400);
+  assert.equal(original.items[1].unitRate, 1842);
+  for (const item of original.items) {
+    assert.ok(Math.abs(item.freight - 400 * item.units * item.unitRate / allocatedSummary.fobAmount) < 0.011);
+  }
+
   await preview(); assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'PROFORMA INVOICE');
   assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),2); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
@@ -198,7 +211,7 @@ try {
   ]);
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
-  await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
+  await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(final.allocatedFreightTotal, 400); assert.deepEqual(final.items.map(item => item.freight), original.items.map(item => item.freight)); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
   const finalVehicleNames = await page.locator('.document-preview article.invoice-sheet .reference-vehicle-row .reference-description > strong').allTextContents();
   assert.deepEqual(finalVehicleNames, ['USED QA MOTORCYCLE', 'USED QA CAR']);
   assert.equal(await page.locator('.document-preview article.invoice-sheet .reference-spare-row .reference-description > p').first().textContent(), spare.name);

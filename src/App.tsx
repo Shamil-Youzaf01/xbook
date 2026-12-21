@@ -50,6 +50,7 @@ import { invoiceReadiness } from "./utils/invoiceReadiness";
 import { validateStoredValue } from "./utils/stateValidation";
 import { displayMonthYear } from "./utils/monthYear";
 import { saveScannedModels } from "./utils/scanReview";
+import { allocateFreight, isValidFreightTotal } from "./utils/calculations";
 
 const CASES_KEY = "autoexport_multi_cases_registry_v2";
 const CATALOG_KEY = "autoexport_master_item_catalog_v1";
@@ -157,9 +158,18 @@ export default function App() {
   }
   function updateItems(items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) {
     if (!currentCase || itemsLocked) return;
-    updateInvoice(currentCase, "Invoice items updated", latest => ({
+    updateInvoice(currentCase, "Invoice items updated", latest => {
+      const nextItems = typeof items === "function" ? items(latest.items) : items;
+      return { ...latest, items: latest.allocatedFreightTotal === undefined ? nextItems : allocateFreight(nextItems, latest.allocatedFreightTotal) };
+    });
+  }
+  function updateFreightTotal(total?: number) {
+    if (!currentCase || itemsLocked || (total !== undefined && !isValidFreightTotal(total))) return;
+    const rounded = total === undefined ? undefined : Math.round(total * 100) / 100;
+    updateInvoice(currentCase, "Invoice freight updated", latest => ({
       ...latest,
-      items: typeof items === "function" ? items(latest.items) : items,
+      allocatedFreightTotal: rounded,
+      items: rounded === undefined ? latest.items : allocateFreight(latest.items, rounded),
     }));
   }
   function createCorrectedDraft(source: ExportCase) {
@@ -495,6 +505,7 @@ export default function App() {
                       catalog={catalog}
                       onSaveColour={saveVehicleColour}
                       onUpdateItems={updateItems}
+                      onUpdateFreightTotal={updateFreightTotal}
                       onNavigateToCatalog={() => navigate("items")}
                       locked={itemsLocked}
                     />

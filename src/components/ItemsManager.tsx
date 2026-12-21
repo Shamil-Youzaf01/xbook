@@ -4,7 +4,7 @@ import { validateEngineNumber, normalizeEngineType } from '../utils/engineValida
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Pencil, Trash2, Package, X } from 'lucide-react';
 import { CatalogItem, ExportCase, ExportItem, VehicleItem, isVehicleItem } from '../types/exportTypes';
-import { calculateCaseSummary, calculateItemAmounts, formatCurrency, formatWeight } from '../utils/calculations';
+import { calculateCaseSummary, calculateItemAmounts, formatCurrency, formatWeight, isValidFreightTotal } from '../utils/calculations';
 import { validateChassisNumber, checkDuplicates, vinError } from '../utils/vinValidator';
 import { splitEngineDetails } from '../utils/engineDetails';
 import { FormField } from './FormField';
@@ -44,7 +44,7 @@ function InvoiceColourField({ value, options, onChange }: {
   </div>;
 }
 
-export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
+export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) => void; onUpdateFreightTotal: (total?: number) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
   const [draft, setDraft] = useState<ExportItem | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkRate, setBulkRate] = useState('');
@@ -74,6 +74,12 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
   const refreshedCodes = refreshCatalogCodes(currentCase.items, catalog);
   const changedCodes = refreshedCodes.filter((item, index) => item !== currentCase.items[index]).length;
   const summary = calculateCaseSummary(currentCase);
+  const automaticFreight = currentCase.allocatedFreightTotal !== undefined;
+  const freightTotal = currentCase.allocatedFreightTotal ?? summary.totalFreight;
+  const [freightInput, setFreightInput] = useState(String(freightTotal));
+  useEffect(() => setFreightInput(String(freightTotal)), [freightTotal]);
+  const validFreightInput = freightInput.trim() !== '' && isValidFreightTotal(Number(freightInput));
+  const allocationPending = automaticFreight && freightTotal !== summary.totalFreight;
   const money = (value: number) => formatCurrency(value, currentCase.currencySymbol);
   const duplicates = checkDuplicates(currentCase.items.filter(isVehicleItem).map(v => ({ id: v.id, chassisNo: v.chassisNo, engineNo: v.engineNo })));
   const vin = draft && isVehicleItem(draft) ? validateChassisNumber(draft.chassisNo) : null;
@@ -85,12 +91,15 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
       const weight = patch.netWeight ?? patch.grossWeight;
       patch = { ...patch, netWeight: weight, grossWeight: weight };
     }
-    const updated = { ...item, ...patch } as ExportItem;
-    updated.missingFields = item.missingFields?.filter(key => !(key in patch));
-    updated.fieldSources = { ...item.fieldSources, ...Object.fromEntries(Object.keys(patch).map(key => [key, 'manual' as const])) };
-    if ('engineNo' in patch || 'chassisNo' in patch) updated.isVerified = false;
-    updated.amount = Math.round(updated.units * updated.unitRate * 100) / 100;
-    onUpdateItems(currentCase.items.map(line => line.id === item.id ? updated : line));
+    onUpdateItems(previous => previous.map(line => {
+      if (line.id !== item.id) return line;
+      const updated = { ...line, ...patch } as ExportItem;
+      updated.missingFields = line.missingFields?.filter(key => !(key in patch));
+      updated.fieldSources = { ...line.fieldSources, ...Object.fromEntries(Object.keys(patch).map(key => [key, 'manual' as const])) };
+      if ('engineNo' in patch || 'chassisNo' in patch) updated.isVerified = false;
+      updated.amount = Math.round(updated.units * updated.unitRate * 100) / 100;
+      return updated;
+    }));
   }
   function draftField(key: string, value: string | number, empty = false) {
     if ((key === 'netWeight' || key === 'grossWeight') && draft && isVehicleItem(draft)) {
@@ -115,12 +124,24 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
   }
   return <div className="page-content">
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
+    {!locked && <div className="bulk-edit-bar">
+      <FormField label={`Total freight (${currentCase.currency})`} type="number" min={0}
+        value={freightInput} onChange={setFreightInput} />
+      <button type="button" className="primary-button" disabled={!validFreightInput}
+        onClick={() => { onUpdateFreightTotal(Number(freightInput)); setFreightInput(String(Math.round(Number(freightInput) * 100) / 100)); setBulkFreight(''); }}>
+        {automaticFreight ? 'Update total freight' : 'Allocate freight'}
+      </button>
+      {automaticFreight && <button type="button" className="text-button" onClick={() => onUpdateFreightTotal(undefined)}>Use line freight</button>}
+      <p className="muted">Total FOB {money(summary.fobAmount)}{automaticFreight && summary.fobAmount > 0
+        ? ` ? Freight per dollar ${(freightTotal / summary.fobAmount).toFixed(6)}` : ''}</p>
+      {allocationPending && <p className="field-error" role="alert">Enter item rates and quantities to allocate {money(freightTotal)} freight.</p>}
+    </div>}
     {locked && <div className="info-panel mb-5 lock-panel">
       <p><strong>Issued document set.</strong> To make changes, open the three-dot menu in the invoice register and choose Create corrected draft.</p>
     </div>}
     {!locked && changedCodes > 0 && <div className="info-panel mb-5 lock-panel"><span>Saved items have different HS / HSN codes for {changedCodes} invoice line{changedCodes === 1 ? '' : 's'}. Update this invoice to use those codes.</span><button type="button" className="secondary-button" onClick={() => onUpdateItems(refreshedCodes)}>Update codes from saved items</button></div>}
     {(duplicates.duplicateChassis || duplicates.duplicateEngine) && <p role="alert" className="info-panel mb-5">{duplicates.message} Review the chassis and engine numbers before printing.</p>}
-    {!locked && selected.length > 0 && <div className="bulk-edit-bar"><strong>{selected.length} lines selected</strong><FormField label="Apply unit rate" type="number" min={0} value={bulkRate} onChange={setBulkRate} /><FormField label="Apply line freight" type="number" min={0} value={bulkFreight} onChange={setBulkFreight} /><button className="secondary-button" type="button" disabled={(!bulkRate && !bulkFreight) || [bulkRate, bulkFreight].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0))} onClick={() => { const patch = { ...(bulkRate !== '' ? { unitRate: Number(bulkRate) } : {}), ...(bulkFreight !== '' ? { freight: Number(bulkFreight) } : {}) }; onUpdateItems(currentCase.items.map(item => selected.includes(item.id) ? { ...item, ...patch, amount: item.units * (patch.unitRate ?? item.unitRate), missingFields: item.missingFields?.filter(field => !(field in patch)) } : item)); setSelected([]); setBulkRate(''); setBulkFreight(''); }}>Apply to {selected.length} lines</button><button className="text-button" onClick={() => setSelected([])}>Cancel</button><p className="muted">Only the selected fields change; saved product defaults stay the same.</p></div>}
+    {!locked && selected.length > 0 && <div className="bulk-edit-bar"><strong>{selected.length} lines selected</strong><FormField label="Apply unit rate" type="number" min={0} value={bulkRate} onChange={setBulkRate} />{!automaticFreight && <FormField label="Apply line freight" type="number" min={0} value={bulkFreight} onChange={setBulkFreight} />}<button className="secondary-button" type="button" disabled={(!bulkRate && (automaticFreight || !bulkFreight)) || [bulkRate, automaticFreight ? '' : bulkFreight].some(value => value && (!Number.isFinite(Number(value)) || Number(value) < 0))} onClick={() => { const patch = { ...(bulkRate !== '' ? { unitRate: Number(bulkRate) } : {}), ...(!automaticFreight && bulkFreight !== '' ? { freight: Number(bulkFreight) } : {}) }; onUpdateItems(previous => previous.map(item => selected.includes(item.id) ? { ...item, ...patch, amount: item.units * (patch.unitRate ?? item.unitRate), missingFields: item.missingFields?.filter(field => !(field in patch)) } : item)); setSelected([]); setBulkRate(''); setBulkFreight(''); }}>Apply to {selected.length} lines</button><button className="text-button" onClick={() => setSelected([])}>Cancel</button><p className="muted">Only the selected fields change; saved product defaults stay the same.</p></div>}
     <div className="surface">
       <div className="table-toolbar">
         <h2 id="invoice-lines-title" className="font-semibold text-sm">Invoice line items</h2>
@@ -177,7 +198,7 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
                   ['netWeight', 'Net (kg)', 'Net weight'], ['grossWeight', 'Gross (kg)', 'Gross weight'],
                   ['unitRate', 'Unit rate', 'Rate'], ['freight', 'Freight', 'Freight'],
                 ] as const).map(([key, title, label]) => <td key={key} data-label={title}>
-                  {locked ? <span className="entry-value">{key === 'netWeight' || key === 'grossWeight' ? formatWeight(item[key]) : money(item[key])}</span>
+                  {(locked || (automaticFreight && key === 'freight')) ? <span className="entry-value">{key === 'netWeight' || key === 'grossWeight' ? formatWeight(item[key]) : money(item[key])}</span>
                     : <LineInput numeric value={item.missingFields?.includes(key) ? '' : item[key]}
                       label={`${label} line ${line}`} onSave={value => patchLine(item, { [key]: Number(value) })} />}
                 </td>)}
@@ -185,7 +206,7 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
                 {!locked && <td className="line-actions-cell"><div className="row-actions">
                   <button type="button" title="Edit all details" aria-label={`Edit line ${item.id}`} onClick={edit}><Pencil size={16} /></button>
                   <button type="button" title="Remove line" aria-label={`Remove line ${item.id}`} onClick={() => {
-                    if (confirm('Remove this item from the invoice?')) onUpdateItems(currentCase.items.filter(other => other.id !== item.id));
+                    if (confirm('Remove this item from the invoice?')) onUpdateItems(previous => previous.filter(other => other.id !== item.id));
                   }}><Trash2 size={16} /></button>
                 </div></td>}
               </tr>
@@ -227,7 +248,7 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
       </div>}
       {!currentCase.items.length && <div className="empty-state"><Package size={30} /><h3>No line items yet</h3><p>Choose a saved item above to start the invoice.</p><button className="secondary-button" onClick={onNavigateToCatalog}>Manage saved items</button></div>}
     </div>
-    {!locked && draft && <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="line-item-title" onSubmit={e => { e.preventDefault(); if (invalidDate || draftVinError) return; if (isVehicleItem(draft) && draft.colour.trim()) onSaveColour(draft, draft.colour.trim()); onUpdateItems(currentCase.items.map(item => item.id === draft.id ? { ...draft, ...(isVehicleItem(draft) ? { ...splitEngineDetails(draft.cc, draft.engineType), colour: draft.colour.trim(), manufacturingMonthYear: displayMonthYear(draft.manufacturingMonthYear), registrationMonthYear: displayMonthYear(draft.registrationMonthYear) } : {}), amount: Math.round(draft.units * draft.unitRate * 100) / 100, isVerified: draft.isVerified !== false && !draftErrors.length } : item)); setDraft(null); }}>
+    {!locked && draft && <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="line-item-title" onSubmit={e => { e.preventDefault(); if (invalidDate || draftVinError) return; if (isVehicleItem(draft) && draft.colour.trim()) onSaveColour(draft, draft.colour.trim()); onUpdateItems(previous => previous.map(item => item.id === draft.id ? { ...draft, ...(isVehicleItem(draft) ? { ...splitEngineDetails(draft.cc, draft.engineType), colour: draft.colour.trim(), manufacturingMonthYear: displayMonthYear(draft.manufacturingMonthYear), registrationMonthYear: displayMonthYear(draft.registrationMonthYear) } : {}), amount: Math.round(draft.units * draft.unitRate * 100) / 100, isVerified: draft.isVerified !== false && !draftErrors.length } : item)); setDraft(null); }}>
       <div className="section-heading"><h2 id="line-item-title">Edit invoice item</h2><button className="icon-button" type="button" aria-label="Close" onClick={() => setDraft(null)}><X size={20} /></button></div><div className="form-grid">
         {isVehicleItem(draft) ? <>
           <FormField label="Model" value={draft.modelName} onChange={modelName => setDraft({ ...draft, modelName })} /><FormField label="Make" value={draft.make} onChange={make => setDraft({ ...draft, make })} />
@@ -235,7 +256,7 @@ export function ItemsManager({ currentCase, onUpdateItems, onNavigateToCatalog, 
           <MonthYearField label="Manufacturing month / year" value={draft.manufacturingMonthYear} onChange={manufacturingMonthYear => setDraft({ ...draft, manufacturingMonthYear })} /><MonthYearField label="Vehicle registration month / year" value={draft.registrationMonthYear || ''} onChange={registrationMonthYear => setDraft({ ...draft, registrationMonthYear })} /><InvoiceColourField value={draft.colour} options={coloursFor(draft)} onChange={colour => draftField('colour', colour)} /><FormField label="CC" value={draft.cc} onChange={cc => setDraft({ ...draft, cc })} /><label className="field"><span>Engine type</span><select aria-label="Engine type" value={normalizeEngineType(draft.engineType || '')} onChange={e => setDraft({ ...draft, engineType: e.target.value })}><option value="">Select fuel</option><option value="PETROL ENGINE">Petrol</option><option value="DIESEL ENGINE">Diesel</option></select></label><FormField label="Temporary registration mark (NOC only)" value={draft.tempRegNo || ''} onChange={tempRegNo => setDraft({ ...draft, tempRegNo })} />
         </> : <><FormField label="Description" required value={draft.description} onChange={description => setDraft({ ...draft, description })} /><FormField label="Box count" type="number" min={0} value={draft.boxCount} onChange={value => setDraft({ ...draft, boxCount: Number(value) })} /><FormField label="Package dimensions" value={draft.packageDimensions || ''} onChange={packageDimensions => setDraft({ ...draft, packageDimensions })} /></>}
         <FormField label="HS code" hint="Shown on proforma and final export documents." value={draft.hsCode || ''} onChange={hsCode => draftField('hsCode', hsCode)} /><FormField label="HSN code" hint="Indian code, shown on customs documents." value={draft.hsnCode} onChange={hsnCode => draftField('hsnCode', hsnCode)} />
-        {([['units', 'Quantity'], ['unitRate', `Unit rate (${currentCase.currency})`], ['freight', `Total freight (${currentCase.currency})`], ['netWeight', `Net weight per ${isVehicleItem(draft) ? 'vehicle' : 'piece'} (kg)`], ['grossWeight', `Gross weight per ${isVehicleItem(draft) ? 'vehicle' : 'piece'} (kg)`]] as const).map(([key, label]) => <FormField key={key} label={label} type="number" min={key === 'units' ? 1 : 0} value={draft.missingFields?.includes(key) ? '' : draft[key]} onChange={value => draftField(key, Number(value), value === '')} />)}
+        {([['units', 'Quantity'], ['unitRate', `Unit rate (${currentCase.currency})`], ['freight', `Total freight (${currentCase.currency})`], ['netWeight', `Net weight per ${isVehicleItem(draft) ? 'vehicle' : 'piece'} (kg)`], ['grossWeight', `Gross weight per ${isVehicleItem(draft) ? 'vehicle' : 'piece'} (kg)`]] as const).filter(([key]) => !automaticFreight || key !== 'freight').map(([key, label]) => <FormField key={key} label={label} type="number" min={key === 'units' ? 1 : 0} value={draft.missingFields?.includes(key) ? '' : draft[key]} onChange={value => draftField(key, Number(value), value === '')} />)}
       </div>{isVehicleItem(draft) && <label className="checkbox-field verify-identity"><input type="checkbox" checked={draft.isVerified !== false} disabled={!draft.chassisNo.trim() || Boolean(validateEngineNumber(draft.engineNo))} onChange={event => setDraft({ ...draft, isVerified: event.target.checked })} /><span>I checked chassis and engine numbers against the RC.</span></label>}{vin && vin.warnings.length > 0 && <div className="info-panel">{vin.warnings.join(' ')}</div>}{draftErrors.length > 0 && <div className="info-panel" role="alert">{draftErrors.join(' ')}</div>}<p className="muted">Amount is calculated as (quantity × unit rate) + freight. Freight is a line total. Weights are per unit and multiplied by quantity.</p><div className="form-actions"><button type="button" className="secondary-button" onClick={() => setDraft(null)}>Cancel</button><button type="submit" className="primary-button" disabled={Boolean(invalidDate || draftVinError)}>{draftErrors.length || draft.missingFields?.length ? 'Save draft' : 'Save line item'}</button></div>
     </form></div>}
   </div>;

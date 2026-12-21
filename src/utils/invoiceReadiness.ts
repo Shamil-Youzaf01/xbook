@@ -1,9 +1,14 @@
 import type { ExportCase } from '../types/exportTypes';
 import { isVehicleItem } from '../types/exportTypes';
 import { parseDocumentDate, validateLineItems } from './invoiceValidation';
+import { calculateCaseSummary, isValidFreightTotal } from './calculations';
 
 export function invoiceReadiness(invoice: ExportCase) {
   const issues = validateLineItems(invoice.items);
+  if (invoice.allocatedFreightTotal !== undefined &&
+    (!isValidFreightTotal(invoice.allocatedFreightTotal) || calculateCaseSummary(invoice).totalFreight !== invoice.allocatedFreightTotal)) {
+    issues.push('Enter positive item rates and quantities to allocate the total freight.');
+  }
   if (!invoice.parties.consignee.name.trim() || !invoice.parties.consignee.address.trim()) issues.push('Complete the consignee name and address.');
   if (!parseDocumentDate(invoice.proformaDate)) issues.push('Enter a valid proforma date.');
   if (invoice.stage !== 'PROFORMA' && !parseDocumentDate(invoice.commercialInvoiceDate)) issues.push('Enter a valid commercial invoice date.');

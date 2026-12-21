@@ -160,6 +160,7 @@ export interface ExportCase {
   currency: string;
   currencySymbol: string;
   roundOff: number;
+  allocatedFreightTotal?: number;
   items: ExportItem[];
   auditLog: AuditEntry[];
   lastModified: string;
