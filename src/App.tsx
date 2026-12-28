@@ -1,3 +1,4 @@
+import type { InvoiceSectionHeading } from './types/exportTypes';
 import { SavedItemPicker } from './components/SavedItemPicker';
 import { catalogColours, findCatalogItem, uniqueColours } from './utils/catalogItems';
 import { LoadingState } from './components/ui/LoadingState';
@@ -90,6 +91,7 @@ export default function App() {
     );
   const { view, invoiceId, tab: invoiceTab, settingsTab, go } = useWorkspaceRoute();
   const setInvoiceTab = (tab: InvoiceTab) => go('invoices', invoiceId, tab);
+  const [headingDraft, setHeadingDraft] = useState<InvoiceSectionHeading | null>(null);
   const [creating, setCreating] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [itemSelection, setItemSelection] = useState({ invoiceId: "", itemId: "" });
@@ -126,6 +128,7 @@ export default function App() {
     if (!confirmNavigation()) return false;
     go(next);
     setExtracting(false);
+    setHeadingDraft(null);
     setNewCatalogItem(null);
     setCreatingStage(false);
     return true;
@@ -160,8 +163,33 @@ export default function App() {
     if (!currentCase || itemsLocked) return;
     updateInvoice(currentCase, "Invoice items updated", latest => {
       const nextItems = typeof items === "function" ? items(latest.items) : items;
-      return { ...latest, items: latest.allocatedFreightTotal === undefined ? nextItems : allocateFreight(nextItems, latest.allocatedFreightTotal) };
+      const nextIds = new Set(nextItems.map(item => item.id));
+      const previousIds = new Set(latest.items.map(item => item.id));
+      const firstNewItem = nextItems.find(item => !previousIds.has(item.id));
+      const sectionHeadings = latest.sectionHeadings?.map(heading => {
+        if (!heading.beforeItemId) return firstNewItem ? { ...heading, beforeItemId: firstNewItem.id } : heading;
+        if (nextIds.has(heading.beforeItemId)) return heading;
+        const index = latest.items.findIndex(item => item.id === heading.beforeItemId);
+        const next = latest.items.slice(index + 1).find(item => nextIds.has(item.id));
+        return { ...heading, beforeItemId: next?.id };
+      });
+      return { ...latest, sectionHeadings, items: latest.allocatedFreightTotal === undefined ? nextItems : allocateFreight(nextItems, latest.allocatedFreightTotal) };
     });
+  }
+  function saveSectionHeading(heading: InvoiceSectionHeading, remove = false) {
+    if (!currentCase || itemsLocked) return;
+    updateInvoice(currentCase, 'Invoice section headings updated', latest => {
+      const headings = latest.sectionHeadings ?? [];
+      const remaining = headings.filter(item => item.id !== heading.id);
+      const updated = { ...heading, title: heading.title.trim() };
+      return {
+        ...latest,
+        sectionHeadings: remove ? remaining : headings.some(item => item.id === heading.id)
+          ? headings.map(item => item.id === heading.id ? updated : item)
+          : [...headings, updated],
+      };
+    });
+    setHeadingDraft(null);
   }
   function updateFreightTotal(total?: number) {
     if (!currentCase || itemsLocked || (total !== undefined && !isValidFreightTotal(total))) return;
@@ -176,6 +204,8 @@ export default function App() {
     if (source.stage === "PROFORMA" || !confirmNavigation()) return;
     const id = crypto.randomUUID();
     const date = localDate();
+    const items = source.items.map(item => ({ ...item, id: crypto.randomUUID() }));
+    const copiedIds = new Map(source.items.map((item, index) => [item.id, items[index].id]));
     const correction: ExportCase = {
       ...structuredClone(source),
       ...nextInvoiceNumbers(cases, settings.invoicePrefix),
@@ -188,7 +218,10 @@ export default function App() {
       commercialInvoiceDate: date,
       lcDetails: { lcNo: "", lcDate: "" },
       shippingDetails: { vesselName: "", containerNo: "", blNo: "" },
-      items: source.items.map(item => ({ ...item, id: crypto.randomUUID() })),
+      items,
+      sectionHeadings: source.sectionHeadings?.map(heading => ({
+        ...heading, beforeItemId: heading.beforeItemId ? copiedIds.get(heading.beforeItemId) : undefined,
+      })),
       auditLog: [],
       lastModified: new Date().toISOString(),
     };
@@ -494,16 +527,46 @@ export default function App() {
                           <button type="submit" className="primary-button" disabled={!selectedCatalogItem}><Plus size={16} />Add item</button>
                         </form>
                         <div className="invoice-add-alternatives">
+                          <button type="button" className="secondary-button" onClick={() => setHeadingDraft({ id: crypto.randomUUID(), title: '' })}>Add section heading</button>
                           <button type="button" className="text-button" onClick={() => setNewCatalogItem({ ...EMPTY_CATALOG_ITEM })}>Create a new item</button>
                           <button type="button" className="secondary-button" onClick={() => setExtracting(true)}><ScanLine size={16} />Extract document</button>
                         </div>
                       </div>
                     )}
+                    {headingDraft && !itemsLocked && <div className="modal-backdrop">
+                      <form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="section-heading-title" onSubmit={event => {
+                        event.preventDefault();
+                        if (headingDraft.title.trim()) saveSectionHeading(headingDraft);
+                      }}>
+                        <h2 id="section-heading-title">Invoice section heading</h2>
+                        <label className="field"><span>Heading</span>
+                          <input value={headingDraft.title} maxLength={120}
+                            onChange={event => setHeadingDraft({ ...headingDraft, title: event.target.value })} />
+                        </label>
+                        <label className="field"><span>Place heading</span>
+                          <select value={headingDraft.beforeItemId ?? ''} onChange={event => setHeadingDraft({
+                            ...headingDraft, beforeItemId: event.target.value || undefined,
+                          })}>
+                            <option value="">After the last item</option>
+                            {currentCase.items.map((item, index) => <option key={item.id} value={item.id}>
+                              Before line {index + 1} - {'modelName' in item ? item.modelName : item.description}
+                            </option>)}
+                          </select>
+                        </label>
+                        <div className="form-actions">
+                          {currentCase.sectionHeadings?.some(heading => heading.id === headingDraft.id) &&
+                            <button type="button" className="text-button" onClick={() => saveSectionHeading(headingDraft, true)}>Remove heading</button>}
+                          <button type="button" className="secondary-button" aria-label="Cancel" onClick={() => setHeadingDraft(null)}>Cancel</button>
+                          <button type="submit" className="primary-button" disabled={!headingDraft.title.trim()}>Save heading</button>
+                        </div>
+                      </form>
+                    </div>}
                     <ItemsManager
                       key={currentCase.id}
                       currentCase={currentCase}
                       catalog={catalog}
                       onSaveColour={saveVehicleColour}
+                      onEditSectionHeading={setHeadingDraft}
                       onUpdateItems={updateItems}
                       onUpdateFreightTotal={updateFreightTotal}
                       onNavigateToCatalog={() => navigate("items")}

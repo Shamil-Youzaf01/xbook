@@ -8,7 +8,7 @@ import { invoiceDetailRows } from '../utils/invoiceDetails';
 import { formatEngineDetails } from '../utils/engineDetails';
 import { stationeryReady } from '../utils/documentLayout';
 
-type InvoiceLine = { item: ExportItem; index: number };
+type InvoiceLine = { item: ExportItem; index: number; headings: { id: string; title: string }[] };
 type InvoicePage = { lines: InvoiceLine[]; summary: boolean };
 type Props = { invoice: ExportCase; settings: AppSettings; company: CompanyInfo; onReady: (ready: boolean) => void };
 
@@ -58,12 +58,17 @@ function ItemRow({ line, symbol, showEngine, customs, proforma }: { customs: boo
   const modelName = vehicle ? name.trimStart().replace(/^(?:used\b\s*)+/i, '') : name;
   const description = vehicle && !customs ? `USED ${modelName}` : modelName;
   const rate = formatCurrency(item.unitRate, symbol);
-  return <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
+  return <>
+    {line.headings.map(heading => <tr key={heading.id} className="invoice-section-heading" data-heading-for={item.id}>
+      <td colSpan={6}>{heading.title}</td>
+    </tr>)}
+    <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong>{(vehicle || !proforma) && <div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div>}</td>
     <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'UNIT' : 'UNITS'}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
     <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p>{!proforma && <strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>}{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
-  </tr>;
+    </tr>
+  </>;
 }
 
 function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyInfo }) {
@@ -96,7 +101,9 @@ export function PageFooter({ page, total, settings, showPageNumber = true }: { p
 
 export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) {
   const probe = useRef<HTMLDivElement>(null);
-  const lines = invoice.items.map((item, index) => ({ item, index }));
+  const lines = invoice.items.map((item, index) => ({
+    item, index, headings: (invoice.sectionHeadings ?? []).filter(heading => heading.beforeItemId === item.id),
+  }));
   const [pages, setPages] = useState<InvoicePage[]>([{ lines, summary: true }]);
   const [ready, setReady] = useState(false);
   const style = { '--reference-font-size': `${settings.printTableSize}pt` } as CSSProperties;
@@ -116,12 +123,16 @@ export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) 
       const firstCapacity = available - height('[data-measure-first]') - height('thead');
       const laterCapacity = available - height('[data-measure-continuation]') - height('thead');
       const summaryHeight = height('.reference-summary');
-      const rowHeights = [...root.querySelectorAll('[data-invoice-line]')].map(row => row.getBoundingClientRect().height);
+      const rowHeights = new Map<string, number>();
+      for (const row of root.querySelectorAll<HTMLElement>('[data-invoice-line], [data-heading-for]')) {
+        const id = row.dataset.invoiceLine ?? row.dataset.headingFor!;
+        rowHeights.set(id, (rowHeights.get(id) ?? 0) + row.getBoundingClientRect().height);
+      }
       const result: InvoicePage[] = [{ lines: [], summary: false }];
       let used = 0;
       lines.forEach((line, index) => {
         let page = result[result.length - 1];
-        const rowHeight = rowHeights[index];
+        const rowHeight = rowHeights.get(line.item.id) ?? 0;
         const capacity = result.length === 1 ? firstCapacity : laterCapacity;
         const lastRow = index === lines.length - 1;
         // Keep the last row with the totals when they fit together on a new page.

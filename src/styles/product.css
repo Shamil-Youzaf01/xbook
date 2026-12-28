@@ -164,6 +164,10 @@
 
 @media screen {
   .entry-table-wrap { container-type: inline-size; }
+  .entry-section-heading { text-align: center; background: var(--brand-subtle); font-weight: 650; }
+  .entry-section-heading td, .pending-section-heading { padding: 8px 12px; overflow-wrap: anywhere; }
+  .entry-section-heading button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; }
+  .pending-section-heading { margin-top: 8px; border-radius: var(--radius); }
   .entry-table { table-layout: fixed; }
   .entry-count-col { width: 60px; }
   .entry-weight-col { width: 82px; }
@@ -197,6 +201,7 @@
   .entry-detail-field > span:last-child { overflow-wrap: anywhere; }
 
   @container (max-width: 820px) {
+    .entry-section-heading, .entry-section-heading td { display: block; }
     .entry-table, .entry-table tbody { display: block; min-width: 0; }
     .entry-table thead, .entry-table colgroup { display: none; }
     .entry-table .entry-item { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; padding: 12px; }

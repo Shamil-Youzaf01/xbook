@@ -14,6 +14,12 @@ export function validateStoredValue(key: string, value: unknown) {
     ids.add(record.id);
     if (!['PROFORMA', 'CUSTOMS', 'FINAL'].includes(String(record.stage))) return 'An invoice has an invalid document stage.';
     if (!Array.isArray(record.items) || !Array.isArray(record.auditLog)) return 'An invoice has invalid items or activity data.';
+    if (record.sectionHeadings !== undefined && (!Array.isArray(record.sectionHeadings) ||
+      record.sectionHeadings.some(heading => !heading || typeof heading.id !== 'string' ||
+        typeof heading.title !== 'string' || !heading.title.trim() || heading.title.length > 120 ||
+        (heading.beforeItemId !== undefined && typeof heading.beforeItemId !== 'string')))) {
+      return 'An invoice has invalid section headings.';
+    }
     const freight = record.allocatedFreightTotal;
     if (freight !== undefined && (typeof freight !== 'number' || !Number.isFinite(freight) || freight < 0 || !Number.isSafeInteger(Math.round(freight * 100)))) return 'An invoice has an invalid total freight amount.';
     const workflow = String(record.workflowId || record.id); const workflowStages = stages.get(workflow) || new Set<string>();

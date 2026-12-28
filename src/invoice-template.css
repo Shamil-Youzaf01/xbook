@@ -39,6 +39,11 @@
 .reference-goods-table tbody tr:last-child { border-bottom: .6pt solid #000; }
 .reference-vehicle-row td:nth-child(2), .reference-spare-row td:nth-child(2) { border-right-color: #aaa; }
 .reference-serial { text-align: center; }
+.reference-goods-table .invoice-section-heading td {
+  text-align: center;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
 .reference-serial > strong { display: block; font-size: .9em; margin-bottom: 2.5mm; }
 .reference-weights { font-size: .85em; }
 .reference-weights p { display: flex; justify-content: space-between; gap: 1mm; margin: 0 0 1mm; text-align: left; }

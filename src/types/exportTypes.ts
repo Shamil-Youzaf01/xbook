@@ -143,6 +143,12 @@ export interface AuditEntry {
   details: string;
 }
 
+export interface InvoiceSectionHeading {
+  id: string;
+  title: string;
+  beforeItemId?: string;
+}
+
 export interface ExportCase {
   id: string;
   caseTitle: string;
@@ -162,6 +168,7 @@ export interface ExportCase {
   roundOff: number;
   allocatedFreightTotal?: number;
   items: ExportItem[];
+  sectionHeadings?: InvoiceSectionHeading[];
   auditLog: AuditEntry[];
   lastModified: string;
   workflowId?: string;

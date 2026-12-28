@@ -1,3 +1,4 @@
+import type { InvoiceSectionHeading } from '../types/exportTypes';
 import { catalogColours, findCatalogItem, uniqueColours } from '../utils/catalogItems';
 import { refreshCatalogCodes } from '../utils/catalogCodes';
 import { validateEngineNumber, normalizeEngineType } from '../utils/engineValidation';
@@ -44,7 +45,7 @@ function InvoiceColourField({ value, options, onChange }: {
   </div>;
 }
 
-export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) => void; onUpdateFreightTotal: (total?: number) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
+export function ItemsManager({ currentCase, onUpdateItems, onEditSectionHeading, onUpdateFreightTotal, onNavigateToCatalog, locked = false, catalog, onSaveColour }: { currentCase: ExportCase; onUpdateItems: (items: ExportItem[] | ((previous: ExportItem[]) => ExportItem[])) => void; onEditSectionHeading: (heading: InvoiceSectionHeading) => void; onUpdateFreightTotal: (total?: number) => void; onNavigateToCatalog: () => void; locked?: boolean; catalog: CatalogItem[]; onSaveColour: (vehicle: VehicleItem, colour: string) => void }) {
   const [draft, setDraft] = useState<ExportItem | null>(null);
   const [selectedIds, setSelected] = useState<string[]>([]);
   const selected = currentCase.items.filter(item => selectedIds.includes(item.id)).map(item => item.id);
@@ -124,6 +125,13 @@ export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal,
     if (selection === '__new__') onSaveColour(vehicle, colour);
     patchLine(vehicle, { colour });
   }
+  const sectionHeadings = currentCase.sectionHeadings ?? [];
+  function headingLabel(heading: InvoiceSectionHeading) {
+    return locked ? heading.title : <button type="button" className="text-button"
+      aria-label={'Edit section heading ' + heading.title} onClick={() => onEditSectionHeading(heading)}>
+      {heading.title} <Pencil size={14} aria-hidden="true" />
+    </button>;
+  }
   return <div className="page-content">
     <div className="line-summary"><div><span>Line items</span><strong>{currentCase.items.length}</strong></div><div><span>Net / gross weight</span><strong>{formatWeight(summary.totalNetWeight)} / {formatWeight(summary.totalGrossWeight)} kg</strong></div><div><span>Total CNF value</span><strong>{money(summary.cnfTotal)} <small>{currentCase.currency}</small></strong></div></div>
     {!locked && <section className="surface freight-allocation" aria-labelledby="freight-allocation-title">
@@ -192,6 +200,10 @@ export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal,
               registrationMonthYear: displayMonthYear(item.registrationMonthYear),
             } : { ...item });
             return <Fragment key={item.id}>
+              {sectionHeadings.filter(heading => heading.beforeItemId === item.id).map(heading =>
+                <tr key={heading.id} className="entry-section-heading">
+                  <td colSpan={locked ? 8 : 9}>{headingLabel(heading)}</td>
+                </tr>)}
               <tr className="entry-item" data-line-id={item.id} data-dragging={order.dragging === item.id} data-drop-target={order.target === item.id}>
                 <th scope="row" className="entry-item-name">
                   <div className="line-product">
@@ -266,6 +278,10 @@ export function ItemsManager({ currentCase, onUpdateItems, onUpdateFreightTotal,
       </div>}
       {!currentCase.items.length && <div className="empty-state"><Package size={30} /><h3>No line items yet</h3><p>Choose a saved item above to start the invoice.</p><button className="secondary-button" onClick={onNavigateToCatalog}>Manage saved items</button></div>}
     </div>
+    {sectionHeadings.filter(heading => !heading.beforeItemId).map(heading =>
+      <div key={heading.id} className="entry-section-heading pending-section-heading">
+        {headingLabel(heading)}
+      </div>)}
     {!locked && draft && <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true" aria-labelledby="line-item-title" onSubmit={e => { e.preventDefault(); if (invalidDate || draftVinError) return; if (isVehicleItem(draft) && draft.colour.trim()) onSaveColour(draft, draft.colour.trim()); onUpdateItems(previous => previous.map(item => item.id === draft.id ? { ...draft, ...(isVehicleItem(draft) ? { ...splitEngineDetails(draft.cc, draft.engineType), colour: draft.colour.trim(), manufacturingMonthYear: displayMonthYear(draft.manufacturingMonthYear), registrationMonthYear: displayMonthYear(draft.registrationMonthYear) } : {}), amount: Math.round(draft.units * draft.unitRate * 100) / 100, isVerified: draft.isVerified !== false && !draftErrors.length } : item)); setDraft(null); }}>
       <div className="section-heading"><h2 id="line-item-title">Edit invoice item</h2><button className="icon-button" type="button" aria-label="Close" onClick={() => setDraft(null)}><X size={20} /></button></div><div className="form-grid">
         {isVehicleItem(draft) ? <>

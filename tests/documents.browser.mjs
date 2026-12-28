@@ -127,6 +127,10 @@ try {
   await page.getByLabel('Quantity line 3', { exact: true }).blur();
   await button('Reorder line 3').press('ArrowUp');
   await button('Reorder line 2').press('ArrowUp');
+  await button('Add section heading').click();
+  await field('Heading').fill('ABC BODY PARTS');
+  await field('Place heading').selectOption({ label: 'Before line 1 - ' + spare.name });
+  await button('Save heading').click();
   await page.getByLabel(/^Total freight \(/).fill('400');
   await button('Allocate freight').click();
   assert.equal(await page.getByLabel('Freight line 1', { exact: true }).count(), 0);
@@ -147,6 +151,10 @@ try {
   assert.ok(!(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('GST')); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-REFERENCE-42'));
   assert.equal(await page.locator('[data-artifact-id]').count(),2); await checkPages(); log('Plain proforma title, per-field visibility, custom field, and two vehicle contracts generated');
   const printed = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
+  const sectionHeading = printed.locator('.invoice-section-heading td');
+  assert.equal(await sectionHeading.textContent(), 'ABC BODY PARTS');
+  assert.equal(await sectionHeading.getAttribute('colspan'), '6');
+  assert.equal(await sectionHeading.evaluate(cell => getComputedStyle(cell).textAlign), 'center');
   assert.deepEqual(await printed.locator('.reference-vehicle-row .reference-description > strong').allTextContents(), ['USED QA MOTORCYCLE', 'USED QA CAR']);
   assert.equal(await printed.locator('.reference-spare-row .reference-weights').count(), 0);
   assert.equal(await printed.locator('.reference-spare-row .reference-description > strong').count(), 0);
