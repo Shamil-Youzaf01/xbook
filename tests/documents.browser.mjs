@@ -230,6 +230,16 @@ try {
     formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
   ]);
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
+  await button('Edit packing details').click();
+  await field('Net weight on line 1').fill('10.5');
+  await field('Gross weight on line 1').fill('12.5');
+  await field('Boxes on line 1').fill('5');
+  await button('Save packing details').click();
+  await preview();
+  await customsPrint.locator('.reference-spare-row .reference-quantity > strong').filter({ hasText: '5 BOXES' }).waitFor();
+  assert.deepEqual(await customsPrint.locator('.reference-spare-rate > div').allTextContents(), [
+    expectedRates[0], 'PER KG ' + customs.currencySymbol + calculatePerKgRate({ ...spareLine, netWeight: 10.5 }).toFixed(6),
+  ]);
   await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByText('Update packing details', { exact: true }).click(); await field('Net weight on line 1').fill('11'); await field('Gross weight on line 1').fill('13'); await field('Boxes on line 1').fill('4'); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(final.allocatedFreightTotal, 400); assert.deepEqual(final.items.map(item => item.freight), original.items.map(item => item.freight)); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
   const finalVehicleNames = await page.locator('.document-preview article.invoice-sheet .reference-vehicle-row .reference-description > strong').allTextContents();
@@ -238,7 +248,7 @@ try {
   assert.equal(await finalPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), '4 BOXES');
   assert.equal(final.items[0].netWeight, 11);
   assert.equal(final.items[0].grossWeight, 13);
-  assert.equal(saved.find(c => c.id === customs.id).items[0].boxCount, 3);
+  assert.equal(saved.find(c => c.id === customs.id).items[0].boxCount, 5);
   assert.deepEqual(saved.find(c => c.id === original.id).items, original.items);
   assert.equal(calculateCaseSummary(final).cnfTotal, calculateCaseSummary(original).cnfTotal);
   assert.deepEqual(await finalPrint.locator('.reference-spare-rate > div').allTextContents(), [

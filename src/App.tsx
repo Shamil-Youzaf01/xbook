@@ -1,3 +1,4 @@
+import { applyPackingDetails } from './utils/stageWorkflow';
 import type { InvoiceSectionHeading } from './types/exportTypes';
 import { SavedItemPicker } from './components/SavedItemPicker';
 import { catalogColours, findCatalogItem, uniqueColours } from './utils/catalogItems';
@@ -19,7 +20,7 @@ import { CreateCaseModal } from "./components/CreateCaseModal";
 const DocumentExtractorModal = lazy(() => import("./components/DocumentExtractorModal").then(module => ({ default: module.DocumentExtractorModal })));
 import { ConsigneesView } from "./components/ConsigneesView";
 const GeneralSettings = lazy(() => import("./components/GeneralSettings").then(module => ({ default: module.GeneralSettings })));
-import { StageTransitionModal } from "./components/StageTransitionModal";
+import { CustomsPackingModal, StageTransitionModal } from "./components/StageTransitionModal";
 import {
   CatalogItemModal,
   EMPTY_CATALOG_ITEM,
@@ -101,6 +102,7 @@ export default function App() {
   const [newCatalogItem, setNewCatalogItem] = useState<CatalogItem | null>(
     null,
   );
+  const [editingCustomsPacking, setEditingCustomsPacking] = useState(false);
   const [creatingStage, setCreatingStage] = useState(false);
   const currentCase = cases.find((c) => c.id === invoiceId);
   const stageDocuments = currentCase
@@ -112,6 +114,7 @@ export default function App() {
   const currentIssues = currentCase ? invoiceReadiness(currentCase) : [];
   const nextStage = currentCase?.stage === "PROFORMA" ? "CUSTOMS" : "FINAL";
   const nextDocument = stageDocuments.find((c) => c.stage === nextStage);
+  const canEditCustomsPacking = currentCase?.stage === "CUSTOMS" && !nextDocument;
   const currentWorkflowId = currentCase
     ? currentCase.workflowId || currentCase.id
     : "";
@@ -131,6 +134,7 @@ export default function App() {
     setHeadingDraft(null);
     setNewCatalogItem(null);
     setCreatingStage(false);
+    setEditingCustomsPacking(false);
     return true;
   }
   function updateInvoice(
@@ -399,6 +403,16 @@ export default function App() {
           }}
         />
       )}
+      {editingCustomsPacking && currentCase && canEditCustomsPacking && (
+        <CustomsPackingModal key={currentCase.id} invoice={currentCase} onClose={() => setEditingCustomsPacking(false)}
+          onSave={packing => {
+            updateInvoice(currentCase, "Customs packing details updated", latest => ({
+              ...latest, items: applyPackingDetails(latest.items, packing),
+            }));
+            setEditingCustomsPacking(false);
+            toast.success("Packing details saved.");
+          }} />
+      )}
       {creatingStage && currentCase && (
         <StageTransitionModal
           invoice={currentCase}
@@ -483,6 +497,8 @@ export default function App() {
                           onClick={() => { if (document && !active) openInvoice(document.id); }}>{label}</button>;
                       })}
                     </nav>
+                    {canEditCustomsPacking && <button type="button" className="secondary-button"
+                      onClick={() => setEditingCustomsPacking(true)}>Edit packing details</button>}
                     {currentCase.stage !== "FINAL" && !nextDocument && (
                       <div className="invoice-stage-actions">
                         <button type="button" className="primary-button" onClick={() => setCreatingStage(true)}>

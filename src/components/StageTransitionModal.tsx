@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { X, ArrowRight } from 'lucide-react';
 import { ExportCase, isVehicleItem } from '../types/exportTypes';
-import { createStageSnapshot, type PackingDetails } from '../utils/stageWorkflow';
+import { applyPackingDetails, createStageSnapshot, type PackingDetails } from '../utils/stageWorkflow';
 import { FormField } from './FormField';
 import { localDate } from '../utils/storage';
 
@@ -21,8 +21,21 @@ export function StageTransitionModal({ invoice, onClose, onCreate }: { invoice: 
     </div>
     <details className="form-section stage-packing">
       <summary>Update packing details</summary>
+      <PackingFields items={invoice.items} packing={packing} setPacking={setPacking} />
+    </details>
+    <label className="checkbox-field"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{customs ? 'The proforma is approved and the LC has been received.' : 'Customs clearance is approved and the goods have been shipped.'}</span></label>
+    {error && <p role="alert" className="text-red-600 text-xs">{error}</p>}<div className="form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit" disabled={!confirmed}>Create {customs ? 'customs' : 'final'} set<ArrowRight size={16} /></button></div>
+  </form></div>;
+}
+
+
+function PackingFields({ items, packing, setPacking }: {
+  items: ExportCase['items']; packing: Record<string, PackingDetails>;
+  setPacking: Dispatch<SetStateAction<Record<string, PackingDetails>>>;
+}) {
+  return <>
       <p className="muted">Enter weights per vehicle or piece and the total box count for each line.</p>
-      {invoice.items.map((item, index) => {
+      {items.map((item, index) => {
         const vehicle = isVehicleItem(item);
         const edit = packing[item.id];
         const fields = [
@@ -45,8 +58,33 @@ export function StageTransitionModal({ invoice, onClose, onCreate }: { invoice: 
           </div>
         </fieldset>;
       })}
-    </details>
-    <label className="checkbox-field"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{customs ? 'The proforma is approved and the LC has been received.' : 'Customs clearance is approved and the goods have been shipped.'}</span></label>
-    {error && <p role="alert" className="text-red-600 text-xs">{error}</p>}<div className="form-actions"><button className="secondary-button" type="button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit" disabled={!confirmed}>Create {customs ? 'customs' : 'final'} set<ArrowRight size={16} /></button></div>
+  </>;
+}
+
+export function CustomsPackingModal({ invoice, onClose, onSave }: {
+  invoice: ExportCase; onClose: () => void; onSave: (packing: Record<string, PackingDetails>) => void;
+}) {
+  const [packing, setPacking] = useState<Record<string, PackingDetails>>({});
+  const [error, setError] = useState('');
+  return <div className="modal-backdrop"><form className="modal-card" role="dialog" aria-modal="true"
+    aria-labelledby="customs-packing-title" onSubmit={event => {
+      event.preventDefault();
+      try {
+        applyPackingDetails(invoice.items, packing);
+        onSave(packing);
+      } catch (reason) {
+        setError(reason instanceof Error ? reason.message : 'Could not save packing details.');
+      }
+    }}>
+    <div className="section-heading">
+      <h2 id="customs-packing-title">Edit Customs packing details</h2>
+      <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={20} /></button>
+    </div>
+    <PackingFields items={invoice.items} packing={packing} setPacking={setPacking} />
+    {error && <p role="alert" className="field-error">{error}</p>}
+    <div className="form-actions">
+      <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+      <button type="submit" className="primary-button">Save packing details</button>
+    </div>
   </form></div>;
 }

@@ -4,12 +4,8 @@ import { validateStageTransition } from './invoiceValidation';
 
 export type PackingDetails = { netWeight?: number; grossWeight?: number; boxCount?: number };
 
-export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase, 'commercialInvoiceDate' | 'lcDetails' | 'shippingDetails'>, packing: Record<string, PackingDetails> = {}): ExportCase {
-  if (source.stage === 'FINAL') throw new Error('Final documents are already the last stage.');
-  if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
-  const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
-  if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim())) throw new Error('Enter the vessel, container and BL number.');
-  const items = source.items.map((item, index) => {
+export function applyPackingDetails(items: ExportCase['items'], packing: Record<string, PackingDetails>) {
+  return items.map((item, index) => {
     const edit = packing[item.id];
     if (!edit) return item;
     const weights = {
@@ -18,6 +14,9 @@ export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase
     };
     if (Object.values(weights).some(weight => !Number.isFinite(weight) || weight < 0)) {
       throw new Error(`Line ${index + 1}: enter valid non-negative weights.`);
+    }
+    if (weights.grossWeight < weights.netWeight) {
+      throw new Error(`Line ${index + 1}: gross weight cannot be lower than net weight.`);
     }
     const boxCount = isVehicleItem(item) ? undefined : edit.boxCount ?? item.boxCount;
     if (boxCount !== undefined && (!Number.isSafeInteger(boxCount) || boxCount < 0)) {
@@ -29,6 +28,14 @@ export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase
     };
     return isVehicleItem(updated) ? updated : { ...updated, boxCount: boxCount ?? updated.boxCount };
   });
+}
+
+export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase, 'commercialInvoiceDate' | 'lcDetails' | 'shippingDetails'>, packing: Record<string, PackingDetails> = {}): ExportCase {
+  if (source.stage === 'FINAL') throw new Error('Final documents are already the last stage.');
+  if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
+  const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
+  if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim())) throw new Error('Enter the vessel, container and BL number.');
+  const items = applyPackingDetails(source.items, packing);
   const packedSource = { ...source, items };
   const readiness = invoiceReadiness(packedSource);
   if (readiness.length) throw new Error(readiness.join(' '));
