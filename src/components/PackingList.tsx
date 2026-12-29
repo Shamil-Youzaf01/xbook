@@ -73,7 +73,7 @@ export function PackingList({ invoice, settings, onReady }: {
   const firstPageDetails = <>
     <h2 className="reference-invoice-title">PACKING LIST</h2>
     <div className="packing-document-details">
-      <div><strong>CONSIGNEE </strong><strong>{invoice.parties.consignee.name}</strong><p>{invoice.parties.consignee.address}</p></div>
+      <div><strong>CONSIGNEE </strong><strong>{invoice.parties.consignee.name}</strong></div>
       <dl><div><dt>INV NO</dt><dd>{invoice.commercialInvoiceNo}</dd></div>
         <div><dt>DATE</dt><dd>{invoice.commercialInvoiceDate}</dd></div>
         <div><dt>SHIPMENT TERMS</dt><dd>{invoice.routing.incoterms}</dd></div></dl>
