@@ -206,13 +206,16 @@ try {
   log('Bold gazette reference and one PDF with all LUT pages verified');
   await button('Invoice details').click(); await field('Show invoice-details section').uncheck(); await button('Save invoice details').click(); await preview(); assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-details').count(),0);
   await button('Invoice details').click(); await field('Show invoice-details section').check(); await button('Save invoice details').click(); log('Whole invoice-details section can be hidden and restored');
-  await button('Create customs documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('18-11-2026'); await field('LC number / code').fill('QA-LC-123'); await field('LC date (DD-MM-YYYY)').fill('15-11-2026'); await page.getByLabel('The proforma is approved and the LC has been received.').check(); await button('Create customs set').click();
+  await button('Create customs documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('18-11-2026'); await field('LC number / code').fill('QA-LC-123'); await field('LC date (DD-MM-YYYY)').fill('15-11-2026'); await page.getByText('Update packing details', { exact: true }).click(); await field('Net weight on line 1').fill('10'); await field('Gross weight on line 1').fill('12'); await field('Boxes on line 1').fill('3'); await page.getByLabel('The proforma is approved and the LC has been received.').check(); await button('Create customs set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); let saved = await data(); assert.equal(saved.filter(c=>c.sourceInvoiceId === original.id).length,1); const customs = saved.find(c=>c.stage==='CUSTOMS' && c.sourceInvoiceId === original.id); assert.ok(customs); assert.deepEqual(customs.shippingDetails,{vesselName:'',containerNo:'',blNo:''}); assert.equal(saved.find(c=>c.id===original.id).stage,'PROFORMA');
   assert.equal(await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-invoice-title').textContent(),'COMMERCIAL INVOICE & PACKAGING LIST'); assert.ok((await page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet .reference-routing').textContent()).includes('QA-LC-123')); assert.equal(await page.locator('[data-artifact-id]').count(),1); await checkPages(); await downloadStage(1,'customs'); log('Approved proforma copied to customs with LC and blank shipping fields');
   const customsPrint = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
   assert.deepEqual(await customsPrint.locator('.reference-vehicle-row .reference-description > strong').allTextContents(), ['QA MOTORCYCLE', 'QA CAR']);
   assert.equal(await customsPrint.locator('.reference-spare-row .reference-weights').count(), 1);
   const spareLine = customs.items.find(item => item.itemType === 'spare');
+  assert.equal(spareLine.netWeight, 10);
+  assert.equal(spareLine.grossWeight, 12);
+  assert.equal(spareLine.boxCount, 3);
   const expectedBoxes = spareLine.boxCount + (spareLine.boxCount === 1 ? ' BOX' : ' BOXES');
   const expectedRates = [
     'PER PCS ' + formatCurrency(spareLine.unitRate, customs.currencySymbol),
@@ -227,13 +230,20 @@ try {
     formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
   ]);
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
-  await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
+  await button('Create final documents').click(); await field('Invoice date (DD-MM-YYYY)').fill('22-11-2026'); await field('Vessel name').fill('MV QA VESSEL'); await field('Container number').fill('MSCU1234567'); await field('BL number').fill('QA-BL-999'); assert.equal(await field('BL date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Shipment date (DD-MM-YYYY)').count(), 0); assert.equal(await field('Voyage number').count(), 0); assert.equal(await field('Seal number').count(), 0); await page.getByText('Update packing details', { exact: true }).click(); await field('Net weight on line 1').fill('11'); await field('Gross weight on line 1').fill('13'); await field('Boxes on line 1').fill('4'); await page.getByLabel('Customs clearance is approved and the goods have been shipped.').check(); await button('Create final set').click();
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(final.allocatedFreightTotal, 400); assert.deepEqual(final.items.map(item => item.freight), original.items.map(item => item.freight)); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
   const finalVehicleNames = await page.locator('.document-preview article.invoice-sheet .reference-vehicle-row .reference-description > strong').allTextContents();
   assert.deepEqual(finalVehicleNames, ['USED QA MOTORCYCLE', 'USED QA CAR']);
   const finalPrint = page.locator('.document-preview article.invoice-sheet');
-  assert.equal(await finalPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), expectedBoxes);
-  assert.deepEqual(await finalPrint.locator('.reference-spare-rate > div').allTextContents(), expectedRates);
+  assert.equal(await finalPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), '4 BOXES');
+  assert.equal(final.items[0].netWeight, 11);
+  assert.equal(final.items[0].grossWeight, 13);
+  assert.equal(saved.find(c => c.id === customs.id).items[0].boxCount, 3);
+  assert.deepEqual(saved.find(c => c.id === original.id).items, original.items);
+  assert.equal(calculateCaseSummary(final).cnfTotal, calculateCaseSummary(original).cnfTotal);
+  assert.deepEqual(await finalPrint.locator('.reference-spare-rate > div').allTextContents(), [
+    expectedRates[0], 'PER KG ' + final.currencySymbol + calculatePerKgRate(final.items[0]).toFixed(6),
+  ]);
   assert.ok(await finalPrint.locator('.reference-spare-rate > div').last().evaluate(line =>
     getComputedStyle(line).whiteSpace === 'nowrap' && line.scrollWidth <= line.clientWidth + 1));
   assert.equal(await page.locator('.document-preview article.invoice-sheet .reference-spare-row .reference-description > p').first().textContent(), spare.name);

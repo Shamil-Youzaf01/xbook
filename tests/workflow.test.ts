@@ -43,6 +43,20 @@ test('weights use unit quantities for vehicles and spares independently of box c
 });
 const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100' };
 
+test('packing edits apply only to the newly created document', () => {
+  const original = proforma();
+  const item = original.items[0];
+  const customs = createStageSnapshot(original, { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped }, {
+    [item.id]: { netWeight: 10, grossWeight: 12 },
+  });
+  const final = createStageSnapshot(customs, { commercialInvoiceDate: '11-11-2026', lcDetails: lc, shippingDetails: shipped }, {
+    [item.id]: { netWeight: 11, grossWeight: 13 },
+  });
+  assert.equal(customs.items[0].netWeight, 10);
+  assert.deepEqual(final.items[0], { ...customs.items[0], netWeight: 11, grossWeight: 13 });
+  assert.equal(original.items[0], item);
+});
+
 test('register shows restored later stages without proformas and groups linked stages', () => {
   const customs = { ...proforma(), id: 'legacy-customs', stage: 'CUSTOMS' as const };
   const final = { ...proforma(), id: 'legacy-final', stage: 'FINAL' as const };

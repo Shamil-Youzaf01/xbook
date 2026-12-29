@@ -1,18 +1,41 @@
 import { invoiceReadiness } from './invoiceReadiness';
-import { ExportCase } from '../types/exportTypes';
+import { ExportCase, isVehicleItem } from '../types/exportTypes';
 import { validateStageTransition } from './invoiceValidation';
 
-export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase, 'commercialInvoiceDate' | 'lcDetails' | 'shippingDetails'>): ExportCase {
+export type PackingDetails = { netWeight?: number; grossWeight?: number; boxCount?: number };
+
+export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase, 'commercialInvoiceDate' | 'lcDetails' | 'shippingDetails'>, packing: Record<string, PackingDetails> = {}): ExportCase {
   if (source.stage === 'FINAL') throw new Error('Final documents are already the last stage.');
   if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
   const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
   if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim())) throw new Error('Enter the vessel, container and BL number.');
-  const readiness = invoiceReadiness(source);
+  const items = source.items.map((item, index) => {
+    const edit = packing[item.id];
+    if (!edit) return item;
+    const weights = {
+      netWeight: edit.netWeight ?? item.netWeight,
+      grossWeight: edit.grossWeight ?? item.grossWeight,
+    };
+    if (Object.values(weights).some(weight => !Number.isFinite(weight) || weight < 0)) {
+      throw new Error(`Line ${index + 1}: enter valid non-negative weights.`);
+    }
+    const boxCount = isVehicleItem(item) ? undefined : edit.boxCount ?? item.boxCount;
+    if (boxCount !== undefined && (!Number.isSafeInteger(boxCount) || boxCount < 0)) {
+      throw new Error(`Line ${index + 1}: enter a whole box count of zero or more.`);
+    }
+    const updated = {
+      ...item, ...weights,
+      missingFields: item.missingFields?.filter(field => !(field in edit)),
+    };
+    return isVehicleItem(updated) ? updated : { ...updated, boxCount: boxCount ?? updated.boxCount };
+  });
+  const packedSource = { ...source, items };
+  const readiness = invoiceReadiness(packedSource);
   if (readiness.length) throw new Error(readiness.join(' '));
-  const errors = validateStageTransition(source, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate });
+  const errors = validateStageTransition(packedSource, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate });
   if (errors.length) throw new Error(errors.join(' '));
   return {
-    ...structuredClone(source), ...changes,
+    ...structuredClone(packedSource), ...changes,
     id: crypto.randomUUID(), workflowId: source.workflowId || source.id, sourceInvoiceId: source.id, stage,
     lcDetails: { ...changes.lcDetails },
     shippingDetails: stage === 'CUSTOMS' ? { vesselName: '', containerNo: '', blNo: '' } : { ...changes.shippingDetails },
