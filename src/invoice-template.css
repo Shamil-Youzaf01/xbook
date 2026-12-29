@@ -34,6 +34,7 @@
 .packing-document-details dl > div + div { border-top: .6pt solid #000; }
 .packing-document-details dt { font-weight: 700; }
 .packing-document-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.packing-continuation-gap { height: 4mm; flex: none; }
 .packing-document-table th, .packing-document-table td {
   border: .6pt solid #000;
   padding: 1mm .7mm;

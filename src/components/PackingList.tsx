@@ -105,7 +105,7 @@ export function PackingList({ invoice, settings, onReady }: {
       const available = sheet.getBoundingClientRect().height - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) -
         height('thead') - height('footer') - 5;
       const firstCapacity = available - height('[data-packing-header]');
-      const continuationCapacity = available - height('[data-packing-header] header');
+      const continuationCapacity = available - height('[data-packing-header] header') - height('.packing-continuation-gap');
       const rowHeights = [...root.querySelectorAll('[data-packing-row]')].map(row => row.getBoundingClientRect().height);
       const totalHeight = height('tfoot');
       const next: PackingPage[] = [{ rows: [] }];
@@ -131,11 +131,14 @@ export function PackingList({ invoice, settings, onReady }: {
   }, [rows, settings, onReady]);
   return <>
     <div ref={probe} className="reference-invoice invoice-measure no-print" aria-hidden="true" style={style}>
-      <div className="invoice-sheet"><div data-packing-header>{letterhead}{firstPageDetails}</div>{table(rows, true)}<PageFooter page={1} total={1} settings={settings} /></div>
+      <div className="invoice-sheet"><div data-packing-header>{letterhead}{firstPageDetails}</div><div className="packing-continuation-gap" />{table(rows, true)}<PageFooter page={1} total={1} settings={settings} /></div>
     </div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>
       {pages.map((page, index) => <article key={index} className="invoice-sheet" aria-label={`Packing List page ${index + 1} of ${pages.length}`}>
-        <div className="invoice-page-main">{letterhead}{index === 0 && firstPageDetails}{table(page.rows, page.totals)}</div>
+        <div className="invoice-page-main">
+          {letterhead}{index === 0 ? firstPageDetails : <div className="packing-continuation-gap" />}
+          {table(page.rows, page.totals)}
+        </div>
         <PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}
     </div>

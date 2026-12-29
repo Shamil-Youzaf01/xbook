@@ -42,6 +42,9 @@ try {
   assert.equal(await document.locator('h2').filter({ hasText: /^PACKING LIST$/ }).count(), 1);
   assert.equal(await document.locator('.packing-document-details').count(), 1);
   assert.equal(await document.first().locator('.packing-document-details').count(), 1);
+  assert.equal(await document.first().locator('.packing-continuation-gap').count(), 0);
+  assert.ok(await document.evaluateAll(sheets => sheets.slice(1).every(sheet =>
+    sheet.querySelector('table').getBoundingClientRect().top - sheet.querySelector('header').getBoundingClientRect().bottom >= 14)));
   const consignee = await document.first().locator('.packing-document-details > div').textContent();
   assert.equal(consignee, 'CONSIGNEE ' + invoice.parties.consignee.name);
   assert.equal(await document.locator('tbody tr').count(), 76);
