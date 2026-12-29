@@ -229,6 +229,29 @@ try {
     formatWeight(calculateCaseSummary(customs).totalNetWeight) + ' KGS',
     formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
   ]);
+  await button('Packing List').click();
+  await button('Edit Packing List').click();
+  await field('Packages on line 1').fill('3');
+  await field('Total gross weight (KG) on line 1').fill('42.75');
+  await field('Total net weight (KG) on line 1').fill('40.25');
+  await button('Save Packing List').click();
+  const packingPrint = page.locator('[data-artifact-id="packing"] article .packing-document-table');
+  await packingPrint.waitFor();
+  assert.deepEqual(await packingPrint.locator('thead th').allTextContents(), [
+    'NO', 'CTN NO', 'DESCRIPTION', 'PKGS', 'TOTAL / QTY', 'UOM', 'G/WEIGHT (KG)', 'NETT / WEIGHT (KG)',
+  ]);
+  assert.deepEqual(await packingPrint.locator('tbody tr').first().locator('td').allTextContents(),
+    ['1', '1-1 TO 1-3', spare.name, '3', '2', 'UN', '42.750', '40.250']);
+  assert.equal(await packingPrint.locator('tbody tr').nth(1).locator('td').nth(1).textContent(), '');
+  assert.equal(await packingPrint.locator('tbody tr').nth(2).locator('td').nth(1).textContent(), '');
+  const packingDownload = page.waitForEvent('download');
+  await button('Download this PDF').click();
+  const packingFile = await packingDownload;
+  assert.match(packingFile.suggestedFilename(), /_PACKING_LIST.pdf$/);
+  const packingFilePath = path.join(directory, packingFile.suggestedFilename());
+  await packingFile.saveAs(packingFilePath);
+  assert.equal(pdfPageCount(fs.readFileSync(packingFilePath)), 1);
+  await button('Commercial invoice & packaging list').click();
   await page.getByRole('button',{name:'Proforma',exact:true}).click(); assert.equal(await page.getByRole('combobox', { name: 'Saved item' }).count(),0); assert.equal(await page.getByRole('button',{name:/Edit line/}).count(),0); assert.ok((await page.locator('.info-panel').first().textContent()).includes('Issued document set')); log('Proforma items lock after Customs documents are created'); await page.getByRole('button',{name:'Customs',exact:true}).click();
   await button('Edit packing details').click();
   await field('Net weight on line 1').fill('10.5');

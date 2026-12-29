@@ -3,7 +3,7 @@ import { isVehicleItem } from '../types/exportTypes';
 import { parseDocumentDate, validateLineItems } from './invoiceValidation';
 import { calculateCaseSummary, isValidFreightTotal } from './calculations';
 
-export function invoiceReadiness(invoice: ExportCase) {
+export function invoiceReadiness(invoice: ExportCase, { allowIncompletePacking = false } = {}) {
   const issues = validateLineItems(invoice.items);
   if (invoice.allocatedFreightTotal !== undefined &&
     (!isValidFreightTotal(invoice.allocatedFreightTotal) || calculateCaseSummary(invoice).totalFreight !== invoice.allocatedFreightTotal)) {
@@ -17,7 +17,11 @@ export function invoiceReadiness(invoice: ExportCase) {
     if (!invoice.shippingDetails.vesselName.trim() || !invoice.shippingDetails.containerNo.trim() || !invoice.shippingDetails.blNo.trim()) issues.push('Complete the vessel, container and bill of lading number.');
   }
   invoice.items.forEach((item, index) => {
-    if (item.missingFields?.filter(field => !['hsCode', 'hsnCode'].includes(field)).length) issues.push(`Item ${index + 1}: enter ${item.missingFields.filter(field => !['hsCode', 'hsnCode'].includes(field)).map(field => ({ unitRate: 'unit rate', netWeight: 'net weight', grossWeight: 'gross weight', hsnCode: 'HSN code' }[field] || field)).join(', ')}.`);
+    const missing = item.missingFields?.filter(field =>
+      !['hsCode', 'hsnCode'].includes(field) &&
+      !(allowIncompletePacking && ['netWeight', 'grossWeight', 'boxCount'].includes(field)));
+    if (missing?.length) issues.push(`Item ${index + 1}: enter ${missing.map(field =>
+      ({ unitRate: 'unit rate', netWeight: 'net weight', grossWeight: 'gross weight', boxCount: 'box count' }[field] || field)).join(', ')}.`);
     if (isVehicleItem(item) && item.isVerified === false) issues.push(`Item ${index + 1}: verify chassis and engine numbers against the RC.`);
   });
   return [...new Set(issues)];

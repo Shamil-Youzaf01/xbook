@@ -27,6 +27,23 @@
 .reference-routing > div { display: grid; grid-template-columns: 49% 51%; padding-bottom: .35mm; }
 .reference-routing dt { font-weight: bold; padding-right: 1mm; }
 .reference-goods-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 1em; }
+.packing-document-details { display: grid; grid-template-columns: 1fr 45%; gap: 4mm; padding: 2mm 0; }
+.packing-document-details p { white-space: pre-line; margin-top: 1mm; }
+.packing-document-details dl { border: .6pt solid #000; }
+.packing-document-details dl > div { display: grid; grid-template-columns: 47% 53%; padding: .8mm 1mm; }
+.packing-document-details dl > div + div { border-top: .6pt solid #000; }
+.packing-document-details dt { font-weight: 700; }
+.packing-document-table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.packing-document-table th, .packing-document-table td {
+  border: .6pt solid #000;
+  padding: 1mm .7mm;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.packing-document-table thead, .packing-document-table tfoot { background: #cceafa; font-weight: 700; }
+.packing-document-table tbody td:nth-child(3) { text-align: left; }
+.packing-document-table td:nth-last-child(-n+2) { text-align: right; }
 .reference-serial-col { width: 19%; }
 .reference-quantity-col { width: 9%; }
 .reference-description-col { width: 41%; }

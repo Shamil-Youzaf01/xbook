@@ -606,6 +606,12 @@ export default function App() {
                     settings={settings}
                     company={company}
                     onExportCSV={() => exportCaseToCSV(currentCase)}
+                    onSavePackingList={packingList => {
+                      if (currentCase.stage === "CUSTOMS") {
+                        updateInvoice(currentCase, "Packing List updated", latest => ({ ...latest, packingList }));
+                        toast.success("Packing List saved.");
+                      }
+                    }}
                   />
                 )}
               </div>

@@ -15,7 +15,8 @@ export function applyPackingDetails(items: ExportCase['items'], packing: Record<
     if (Object.values(weights).some(weight => !Number.isFinite(weight) || weight < 0)) {
       throw new Error(`Line ${index + 1}: enter valid non-negative weights.`);
     }
-    if (weights.grossWeight < weights.netWeight) {
+    const missingFields = item.missingFields?.filter(field => !(field in edit));
+    if (!missingFields?.some(field => field === 'netWeight' || field === 'grossWeight') && weights.grossWeight < weights.netWeight) {
       throw new Error(`Line ${index + 1}: gross weight cannot be lower than net weight.`);
     }
     const boxCount = isVehicleItem(item) ? undefined : edit.boxCount ?? item.boxCount;
@@ -24,7 +25,7 @@ export function applyPackingDetails(items: ExportCase['items'], packing: Record<
     }
     const updated = {
       ...item, ...weights,
-      missingFields: item.missingFields?.filter(field => !(field in edit)),
+      missingFields,
     };
     return isVehicleItem(updated) ? updated : { ...updated, boxCount: boxCount ?? updated.boxCount };
   });
@@ -35,9 +36,14 @@ export function createStageSnapshot(source: ExportCase, changes: Pick<ExportCase
   if (!changes.lcDetails?.lcNo.trim() || !changes.lcDetails.lcDate.trim()) throw new Error('Enter the LC number and date.');
   const stage = source.stage === 'PROFORMA' ? 'CUSTOMS' : 'FINAL';
   if (stage === 'FINAL' && (!changes.shippingDetails.vesselName.trim() || !changes.shippingDetails.containerNo.trim() || !changes.shippingDetails.blNo.trim())) throw new Error('Enter the vessel, container and BL number.');
-  const items = applyPackingDetails(source.items, packing);
+  const sourceItems = stage === 'CUSTOMS' ? source.items.map(item => {
+    const edit = packing[item.id];
+    if (edit?.grossWeight !== undefined || item.grossWeight !== 0 || !(Number(edit?.netWeight ?? item.netWeight) > 0)) return item;
+    return { ...item, missingFields: [...new Set([...(item.missingFields ?? []), 'grossWeight'])] };
+  }) : source.items;
+  const items = applyPackingDetails(sourceItems, packing);
   const packedSource = { ...source, items };
-  const readiness = invoiceReadiness(packedSource);
+  const readiness = invoiceReadiness(packedSource, { allowIncompletePacking: stage === 'CUSTOMS' });
   if (readiness.length) throw new Error(readiness.join(' '));
   const errors = validateStageTransition(packedSource, { commercialInvoiceDate: changes.commercialInvoiceDate, lcDate: changes.lcDetails.lcDate });
   if (errors.length) throw new Error(errors.join(' '));

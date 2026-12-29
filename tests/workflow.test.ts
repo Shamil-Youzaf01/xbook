@@ -10,7 +10,7 @@ import { INITIAL_DEFAULT_CASE } from '../src/data/defaultCase';
 import { createStageSnapshot } from '../src/utils/stageWorkflow';
 import { invoiceDetailRows } from '../src/utils/invoiceDetails';
 import { documentFilename } from '../src/utils/documentExport';
-import { isVehicleItem } from '../src/types/exportTypes';
+import { isVehicleItem, type ExportItem } from '../src/types/exportTypes';
 import { parseDocumentDate, validateLineItems } from '../src/utils/invoiceValidation';
 import { splitEngineDetails, formatEngineDetails } from '../src/utils/engineDetails';
 
@@ -42,6 +42,25 @@ test('weights use unit quantities for vehicles and spares independently of box c
   assert.deepEqual(calculateItemWeights({ ...spare, units: 30, boxCount: 1 }), { netWeight: 135, grossWeight: 153 });
 });
 const shipped = { vesselName: 'MV Test', containerNo: 'MSCU1234567', blNo: 'BL-100' };
+
+test('customs can be created before missing packing details are completed', () => {
+  const original = proforma();
+  const spare: ExportItem = {
+    id: 'packing-pending', itemType: 'spare', description: 'Spare part', hsnCode: '',
+    units: 2, netWeight: 0, grossWeight: 0, boxCount: 0, unitRate: 10, freight: 0, amount: 20,
+    missingFields: ['netWeight', 'grossWeight', 'boxCount'],
+  };
+  original.items.push(spare);
+  const changes = { commercialInvoiceDate: '06-11-2026', lcDetails: lc, shippingDetails: shipped };
+  const customs = createStageSnapshot(original, changes, { [spare.id]: { netWeight: 2 } });
+  assert.equal(customs.stage, 'CUSTOMS');
+  assert.deepEqual(customs.items.at(-1)?.missingFields, ['grossWeight', 'boxCount']);
+  const finalChanges = { ...changes, commercialInvoiceDate: '11-11-2026' };
+  assert.throws(() => createStageSnapshot(customs, finalChanges), /gross weight, box count/);
+  assert.equal(createStageSnapshot(customs, finalChanges, { [spare.id]: { grossWeight: 3, boxCount: 1 } }).stage, 'FINAL');
+  spare.missingFields?.push('unitRate');
+  assert.throws(() => createStageSnapshot(original, changes), /unit rate/);
+});
 
 test('packing edits apply only to the newly created document', () => {
   const original = proforma();

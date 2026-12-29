@@ -21,6 +21,7 @@ export function StageTransitionModal({ invoice, onClose, onCreate }: { invoice: 
     </div>
     <details className="form-section stage-packing">
       <summary>Update packing details</summary>
+      {customs && <p className="muted">You can enter packing details after creating the Customs document.</p>}
       <PackingFields items={invoice.items} packing={packing} setPacking={setPacking} />
     </details>
     <label className="checkbox-field"><input type="checkbox" required checked={confirmed} onChange={e => setConfirmed(e.target.checked)} /><span>{customs ? 'The proforma is approved and the LC has been received.' : 'Customs clearance is approved and the goods have been shipped.'}</span></label>

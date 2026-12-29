@@ -21,6 +21,15 @@ export function validateStoredValue(key: string, value: unknown) {
       return 'An invoice has invalid section headings.';
     }
     const freight = record.allocatedFreightTotal;
+    const packingList = record.packingList;
+    if (packingList !== undefined && (!packingList || typeof packingList !== 'object' || Array.isArray(packingList) ||
+      Object.values(packingList).some(row => !row || typeof row !== 'object' || Array.isArray(row) ||
+        ['packages', 'grossWeight', 'netWeight'].some(key => row[key] !== undefined && (
+          typeof row[key] !== 'number' || !Number.isFinite(row[key]) || row[key] < 0 ||
+          (key === 'packages' && !Number.isSafeInteger(row[key]))
+        )) || (row.carton !== undefined && (typeof row.carton !== 'string' || row.carton.length > 80))))) {
+      return 'An invoice has invalid Packing List details.';
+    }
     if (freight !== undefined && (typeof freight !== 'number' || !Number.isFinite(freight) || freight < 0 || !Number.isSafeInteger(Math.round(freight * 100)))) return 'An invoice has an invalid total freight amount.';
     const workflow = String(record.workflowId || record.id); const workflowStages = stages.get(workflow) || new Set<string>();
     if (workflowStages.has(String(record.stage))) return `Workflow ${workflow} contains more than one ${record.stage} document.`;

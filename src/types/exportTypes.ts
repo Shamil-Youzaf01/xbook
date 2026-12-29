@@ -168,6 +168,7 @@ export interface ExportCase {
   roundOff: number;
   allocatedFreightTotal?: number;
   items: ExportItem[];
+  packingList?: Record<string, { packages?: number; carton?: string; grossWeight?: number; netWeight?: number }>;
   sectionHeadings?: InvoiceSectionHeading[];
   auditLog: AuditEntry[];
   lastModified: string;
