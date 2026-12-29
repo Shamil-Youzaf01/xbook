@@ -220,6 +220,8 @@ try {
   ];
   assert.equal(await customsPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), expectedBoxes);
   assert.deepEqual(await customsPrint.locator('.reference-spare-rate > div').allTextContents(), expectedRates);
+  assert.ok(await customsPrint.locator('.reference-spare-rate > div').last().evaluate(line =>
+    getComputedStyle(line).whiteSpace === 'nowrap' && line.scrollWidth <= line.clientWidth + 1));
   assert.deepEqual(await customsPrint.locator('.reference-total-weights span').allTextContents(), [
     formatWeight(calculateCaseSummary(customs).totalNetWeight) + ' KGS',
     formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
@@ -232,6 +234,8 @@ try {
   const finalPrint = page.locator('.document-preview article.invoice-sheet');
   assert.equal(await finalPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), expectedBoxes);
   assert.deepEqual(await finalPrint.locator('.reference-spare-rate > div').allTextContents(), expectedRates);
+  assert.ok(await finalPrint.locator('.reference-spare-rate > div').last().evaluate(line =>
+    getComputedStyle(line).whiteSpace === 'nowrap' && line.scrollWidth <= line.clientWidth + 1));
   assert.equal(await page.locator('.document-preview article.invoice-sheet .reference-spare-row .reference-description > p').first().textContent(), spare.name);
   assert.equal(final.parties.buyer.name, 'QA DOCUMENT BANK');
   const nocBundle = page.locator('[data-artifact-id="noc"]');

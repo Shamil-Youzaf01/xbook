@@ -43,8 +43,8 @@ function InvoiceDetails({ invoice }: { invoice: ExportCase }) {
   </>;
 }
 
-function ColumnWidths() {
-  return <colgroup><col className="reference-serial-col" /><col className="reference-quantity-col" /><col className="reference-description-col" /><col className="reference-freight-col" /><col className="reference-rate-col" /><col className="reference-amount-col" /></colgroup>;
+function ColumnWidths({ spareRates }: { spareRates: boolean }) {
+  return <colgroup className={spareRates ? "reference-spare-rate-columns" : undefined}><col className="reference-serial-col" /><col className="reference-quantity-col" /><col className="reference-description-col" /><col className="reference-freight-col" /><col className="reference-rate-col" /><col className="reference-amount-col" /></colgroup>;
 }
 
 function ColumnHeadings({ currency }: { currency: string }) {
@@ -60,6 +60,7 @@ function ItemRow({ line, symbol, showEngine, customs, proforma }: { customs: boo
   const rate = formatCurrency(item.unitRate, symbol);
   const commercialSpare = !vehicle && !proforma;
   const perKg = commercialSpare ? calculatePerKgRate(item) : undefined;
+  const perKgLabel = `PER KG ${perKg === undefined ? '\u2014' : symbol + perKg.toFixed(6)}`;
   return <>
     {line.headings.map(heading => <tr key={heading.id} className="invoice-section-heading" data-heading-for={item.id}>
       <td colSpan={6}>{heading.title}</td>
@@ -72,13 +73,13 @@ function ItemRow({ line, symbol, showEngine, customs, proforma }: { customs: boo
     <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
     <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className={commercialSpare ? 'reference-number reference-spare-rate' : 'reference-number'}>{commercialSpare ? <>
       <div>PER PCS {rate}</div>
-      <div>PER KG {perKg === undefined ? '\u2014' : symbol + perKg.toFixed(6)}</div>
+      <div style={{ fontSize: Math.min(0.9, 16 / perKgLabel.length) + "em" }}>{perKgLabel}</div>
     </> : vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
     </tr>
   </>;
 }
 
-function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyInfo }) {
+function Summary({ invoice, company, spareRates }: { invoice: ExportCase; company: CompanyInfo; spareRates: boolean }) {
   const totals = calculateCaseSummary(invoice);
   const money = (amount: number) => `${amount < 0 ? '-' : ''}${formatCurrency(Math.abs(amount), invoice.currencySymbol)}`;
   const proforma = invoice.stage === 'PROFORMA';
@@ -92,7 +93,7 @@ function Summary({ invoice, company }: { invoice: ExportCase; company: CompanyIn
   const quantitySummary = [totals.vehicleCount ? `${totals.vehicleCount} ${vehicleName}` : '', spareSummary].filter(Boolean).join(' & ') || `${totals.totalUnits} ${totals.totalUnits === 1 ? 'UNIT' : 'UNITS'}`;
   const banks = [ ['A/C NAME', invoice.bankDetails.acName], ['ACCOUNT NUMBER', invoice.bankDetails.accountNumber], ['BANK NAME', invoice.bankDetails.bankName], ['IFSC CODE', invoice.bankDetails.ifscCode], ['SWIFT CODE', invoice.bankDetails.swiftCode], ['BRANCH ADDRESS', invoice.bankDetails.branchAddress] ];
   return <section className="reference-summary">
-    <table className="reference-goods-table reference-total-table"><ColumnWidths /><tbody>
+    <table className="reference-goods-table reference-total-table"><ColumnWidths spareRates={spareRates} /><tbody>
       <tr className="reference-total-line"><td colSpan={3}>TOTAL : {quantitySummary}</td><td>{money(totals.totalFreight)}</td><td /><td>{money(totals.lineTotal)}</td></tr>
       <tr><td colSpan={2} className="reference-total-weights">{(!proforma || vehicles.length > 0) && <><div><strong>{proforma ? 'TOTAL VEHICLE NET WT.' : 'TOTAL NET WT.'}</strong><span>{formatWeight(weightTotals.totalNetWeight)} KGS</span></div><div><strong>{proforma ? 'TOTAL VEHICLE GROSS WT.' : 'TOTAL GROSS WT.'}</strong><span>{formatWeight(weightTotals.totalGrossWeight)} KGS</span></div></>}</td><td><strong>DESCRIPTION:</strong></td><td colSpan={3} className="reference-financials"><strong>BREAK UP IN {invoice.currencySymbol}</strong><dl><div><dt>FOB</dt><dd>{money(totals.fobAmount)}</dd></div><div><dt>FREIGHT</dt><dd>{money(totals.totalFreight)}</dd></div><div><dt>ROUND OFF</dt><dd>{money(totals.roundOff)}</dd></div></dl></td></tr>
       <tr className="reference-grand-total"><td colSpan={5}>TOTAL CNF VALUE :</td><td>{money(totals.cnfTotal)}</td></tr>
@@ -108,6 +109,7 @@ export function PageFooter({ page, total, settings, showPageNumber = true }: { p
 
 export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) {
   const probe = useRef<HTMLDivElement>(null);
+  const spareRates = invoice.stage !== "PROFORMA" && invoice.items.some(item => !isVehicleItem(item));
   const lines = invoice.items.map((item, index) => ({
     item, index, headings: (invoice.sectionHeadings ?? []).filter(heading => heading.beforeItemId === item.id),
   }));
@@ -162,13 +164,13 @@ export function InvoiceTemplate({ invoice, settings, company, onReady }: Props) 
     <div className="reference-invoice invoice-measure no-print" style={style} ref={probe} aria-hidden="true"><div className="invoice-sheet">
       <div data-measure-first><Letterhead invoice={invoice} settings={settings} /><InvoiceDetails invoice={invoice} /></div>
       <div data-measure-continuation><Letterhead invoice={invoice} settings={settings} /></div>
-      <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} />)}</tbody></table>
-      <Summary invoice={invoice} company={company} /><PageFooter page={1} total={1} settings={settings} />
+      <table className="reference-goods-table"><ColumnWidths spareRates={spareRates} /><ColumnHeadings currency={invoice.currency} /><tbody>{lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} />)}</tbody></table>
+      <Summary invoice={invoice} company={company} spareRates={spareRates} /><PageFooter page={1} total={1} settings={settings} />
     </div></div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>{pages.map((page, index) => <article className="invoice-sheet" key={index} aria-label={`Invoice page ${index + 1} of ${pages.length}`}>
         <div className="invoice-page-main">{invoiceReadiness(invoice).length > 0 && <div className="draft-watermark">DRAFT - FOR REVIEW</div>}<Letterhead invoice={invoice} settings={settings} />{index === 0 && <InvoiceDetails invoice={invoice} />}
-          <table className="reference-goods-table"><ColumnWidths /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} />)}</tbody></table>
-          {page.summary && <Summary invoice={invoice} company={company} />}
+          <table className="reference-goods-table"><ColumnWidths spareRates={spareRates} /><ColumnHeadings currency={invoice.currency} /><tbody>{page.lines.map(line => <ItemRow proforma={invoice.stage === "PROFORMA"} customs={invoice.stage === 'CUSTOMS'} key={line.item.id} line={line} symbol={invoice.currencySymbol} showEngine={invoice.stage === 'CUSTOMS' || invoice.stage === 'FINAL'} />)}</tbody></table>
+          {page.summary && <Summary invoice={invoice} company={company} spareRates={spareRates} />}
         </div><PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}</div>
   </div>;
