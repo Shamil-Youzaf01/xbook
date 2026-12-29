@@ -38,6 +38,10 @@ try {
   const pages = await document.count();
   assert.ok(pages > 1);
   assert.equal(await document.locator('thead').count(), pages);
+  assert.equal(await document.locator('header').count(), pages);
+  assert.equal(await document.locator('h2').filter({ hasText: /^PACKING LIST$/ }).count(), 1);
+  assert.equal(await document.locator('.packing-document-details').count(), 1);
+  assert.equal(await document.first().locator('.packing-document-details').count(), 1);
   assert.equal(await document.locator('tbody tr').count(), 76);
   assert.deepEqual(await document.locator('tbody tr').first().locator('td').allTextContents(),
     ['1', '', vehicle.modelName, '2', '2', 'UN', '350', '350']);

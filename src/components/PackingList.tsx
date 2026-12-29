@@ -69,8 +69,8 @@ export function PackingList({ invoice, settings, onReady }: {
     netWeight: rows.reduce((sum, row) => sum + row.netWeight, 0),
   };
   const weight = (value: number) => formatWeight(Math.round(value * 1000) / 1000);
-  const header = <div data-packing-header>
-    <Letterhead invoice={invoice} settings={settings} />
+  const letterhead = <Letterhead invoice={invoice} settings={settings} />;
+  const firstPageDetails = <>
     <h2 className="reference-invoice-title">PACKING LIST</h2>
     <div className="packing-document-details">
       <div><strong>CONSIGNEE </strong><strong>{invoice.parties.consignee.name}</strong><p>{invoice.parties.consignee.address}</p></div>
@@ -78,7 +78,7 @@ export function PackingList({ invoice, settings, onReady }: {
         <div><dt>DATE</dt><dd>{invoice.commercialInvoiceDate}</dd></div>
         <div><dt>SHIPMENT TERMS</dt><dd>{invoice.routing.incoterms}</dd></div></dl>
     </div>
-  </div>;
+  </>;
   function table(lines: Rows, showTotals?: boolean) {
     return <table className="packing-document-table">
       <colgroup>{[5, 12, 37, 7, 10, 6, 11, 12].map((width, index) => <col key={index} style={{ width: width + '%' }} />)}</colgroup>
@@ -102,13 +102,16 @@ export function PackingList({ invoice, settings, onReady }: {
       const sheet = root.querySelector<HTMLElement>('.invoice-sheet')!;
       const css = getComputedStyle(sheet);
       const height = (selector: string) => root.querySelector(selector)!.getBoundingClientRect().height;
-      const capacity = sheet.getBoundingClientRect().height - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) -
-        height('[data-packing-header]') - height('thead') - height('footer') - 5;
+      const available = sheet.getBoundingClientRect().height - parseFloat(css.paddingTop) - parseFloat(css.paddingBottom) -
+        height('thead') - height('footer') - 5;
+      const firstCapacity = available - height('[data-packing-header]');
+      const continuationCapacity = available - height('[data-packing-header] header');
       const rowHeights = [...root.querySelectorAll('[data-packing-row]')].map(row => row.getBoundingClientRect().height);
       const totalHeight = height('tfoot');
       const next: PackingPage[] = [{ rows: [] }];
       let used = 0;
       for (const [index, row] of rows.entries()) {
+        const capacity = next.length === 1 ? firstCapacity : continuationCapacity;
         const reserved = index === rows.length - 1 ? totalHeight : 0;
         if (used + rowHeights[index] + reserved > capacity && next.at(-1)!.rows.length) {
           next.push({ rows: [] });
@@ -117,7 +120,8 @@ export function PackingList({ invoice, settings, onReady }: {
         next.at(-1)!.rows.push(row);
         used += rowHeights[index];
       }
-      if (used + totalHeight > capacity && next.at(-1)!.rows.length) next.push({ rows: [] });
+      const lastCapacity = next.length === 1 ? firstCapacity : continuationCapacity;
+      if (used + totalHeight > lastCapacity && next.at(-1)!.rows.length) next.push({ rows: [] });
       next.at(-1)!.totals = true;
       setPages(next);
       setReady(true);
@@ -127,11 +131,11 @@ export function PackingList({ invoice, settings, onReady }: {
   }, [rows, settings, onReady]);
   return <>
     <div ref={probe} className="reference-invoice invoice-measure no-print" aria-hidden="true" style={style}>
-      <div className="invoice-sheet">{header}{table(rows, true)}<PageFooter page={1} total={1} settings={settings} /></div>
+      <div className="invoice-sheet"><div data-packing-header>{letterhead}{firstPageDetails}</div>{table(rows, true)}<PageFooter page={1} total={1} settings={settings} /></div>
     </div>
     <div className="reference-invoice" style={style} data-layout-ready={ready}>
       {pages.map((page, index) => <article key={index} className="invoice-sheet" aria-label={`Packing List page ${index + 1} of ${pages.length}`}>
-        <div className="invoice-page-main">{header}{table(page.rows, page.totals)}</div>
+        <div className="invoice-page-main">{letterhead}{index === 0 && firstPageDetails}{table(page.rows, page.totals)}</div>
         <PageFooter page={index + 1} total={pages.length} settings={settings} />
       </article>)}
     </div>
