@@ -57,6 +57,7 @@
 .reference-spare-row .reference-description { vertical-align: middle; }
 .reference-spare-row .reference-description > strong { display: block; margin-top: 1mm; }
 .reference-number { text-align: right; font-weight: bold; font-variant-numeric: tabular-nums; font-size: .9em; white-space: nowrap; }
+.reference-spare-rate { white-space: normal; overflow-wrap: anywhere; }
 .reference-continuation-strip { height: 6mm; padding-top: 0; padding-bottom: 2mm; background: linear-gradient(125deg, #cceafa 70%, #9ccce8 70%, #9ccce8 84%, #306eb6 84%); background-clip: content-box; }
 .reference-summary { font-size: .9em; }
 .reference-total-table { font-size: 1em; }

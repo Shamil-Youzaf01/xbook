@@ -2,7 +2,7 @@ import { displayMonthYear } from '../utils/monthYear';
 import { invoiceReadiness } from '../utils/invoiceReadiness';
 import { CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { AppSettings, CompanyInfo, ExportCase, ExportItem, isVehicleItem } from '../types/exportTypes';
-import { calculateCaseSummary, calculateItemAmounts, formatCurrency, formatWeight } from '../utils/calculations';
+import { calculateCaseSummary, calculateItemAmounts, calculatePerKgRate, formatCurrency, formatWeight } from '../utils/calculations';
 import { numberToWordsUSD } from '../utils/numberToWords';
 import { invoiceDetailRows } from '../utils/invoiceDetails';
 import { formatEngineDetails } from '../utils/engineDetails';
@@ -58,15 +58,22 @@ function ItemRow({ line, symbol, showEngine, customs, proforma }: { customs: boo
   const modelName = vehicle ? name.trimStart().replace(/^(?:used\b\s*)+/i, '') : name;
   const description = vehicle && !customs ? `USED ${modelName}` : modelName;
   const rate = formatCurrency(item.unitRate, symbol);
+  const commercialSpare = !vehicle && !proforma;
+  const perKg = commercialSpare ? calculatePerKgRate(item) : undefined;
   return <>
     {line.headings.map(heading => <tr key={heading.id} className="invoice-section-heading" data-heading-for={item.id}>
       <td colSpan={6}>{heading.title}</td>
     </tr>)}
     <tr className={vehicle ? 'reference-vehicle-row' : 'reference-spare-row'} data-invoice-line={item.id}>
     <td className="reference-serial"><strong>{vehicle ? `VEHICLE NO: ${index + 1}` : index + 1}</strong>{(vehicle || !proforma) && <div className="reference-weights"><p><span>NET WEIGHT</span><span>{formatWeight(item.netWeight)} KGS</span></p><p><span>GROSS WEIGHT</span><span>{formatWeight(item.grossWeight)} KGS</span></p></div>}</td>
-    <td className="reference-quantity"><strong>{item.units} {item.units === 1 ? 'UNIT' : 'UNITS'}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
-    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p>{!proforma && <strong>{item.boxCount} {item.boxCount === 1 ? 'BOX' : 'BOXES'}</strong>}{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
-    <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className="reference-number">{vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
+    <td className="reference-quantity"><strong>{commercialSpare
+      ? `${item.boxCount || 0} ${item.boxCount === 1 ? 'BOX' : 'BOXES'}`
+      : `${item.units} ${item.units === 1 ? 'UNIT' : 'UNITS'}`}</strong><div>{customs ? 'HSN Code' : 'HS Code'}:<br />{customs ? item.hsnCode : item.hsCode}</div></td>
+    <td className="reference-description">{vehicle ? <><strong>{description}</strong><p>MANUFACTURING MONTH & YEAR: {displayMonthYear(item.manufacturingMonthYear)}</p><p>CHASSIS NO: {item.chassisNo || '—'}</p>{showEngine && <p>ENGINE NO: {item.engineNo || '—'}</p>}<p>VEHICLE COLOUR: {item.colour}</p><p>CC: {formatEngineDetails(item.cc, item.engineType)}</p><p>MAKE: {item.make}</p>{Object.entries(item.extraAttributes || {}).map(([key, value]) => <p key={key}>{key.toUpperCase()}: {value}</p>)}</> : <><p>{description}</p>{item.packageDimensions && <p>{item.packageDimensions}</p>}</>}</td>
+    <td className="reference-number">{formatCurrency(item.freight, symbol)}</td><td className={commercialSpare ? 'reference-number reference-spare-rate' : 'reference-number'}>{commercialSpare ? <>
+      <div>PER PCS {rate}</div>
+      <div>PER KG {perKg === undefined ? '\u2014' : symbol + perKg.toFixed(6)}</div>
+    </> : vehicle ? rate.replace(/\.00$/, '') : rate}</td><td className="reference-number">{formatCurrency(calculateItemAmounts(item).amount, symbol)}</td>
     </tr>
   </>;
 }

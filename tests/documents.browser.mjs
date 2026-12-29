@@ -1,4 +1,4 @@
-import { calculateCaseSummary, formatWeight } from '../src/utils/calculations.ts';
+import { calculateCaseSummary, calculatePerKgRate, formatCurrency, formatWeight } from '../src/utils/calculations.ts';
 import { INITIAL_CATALOG } from '../src/data/defaultCatalog.ts';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -212,7 +212,14 @@ try {
   const customsPrint = page.locator('.document-preview .reference-invoice:not(.invoice-measure) > .invoice-sheet');
   assert.deepEqual(await customsPrint.locator('.reference-vehicle-row .reference-description > strong').allTextContents(), ['QA MOTORCYCLE', 'QA CAR']);
   assert.equal(await customsPrint.locator('.reference-spare-row .reference-weights').count(), 1);
-  assert.match(await customsPrint.locator('.reference-spare-row .reference-description > strong').textContent(), /BOX/);
+  const spareLine = customs.items.find(item => item.itemType === 'spare');
+  const expectedBoxes = spareLine.boxCount + (spareLine.boxCount === 1 ? ' BOX' : ' BOXES');
+  const expectedRates = [
+    'PER PCS ' + formatCurrency(spareLine.unitRate, customs.currencySymbol),
+    'PER KG ' + customs.currencySymbol + calculatePerKgRate(spareLine).toFixed(6),
+  ];
+  assert.equal(await customsPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), expectedBoxes);
+  assert.deepEqual(await customsPrint.locator('.reference-spare-rate > div').allTextContents(), expectedRates);
   assert.deepEqual(await customsPrint.locator('.reference-total-weights span').allTextContents(), [
     formatWeight(calculateCaseSummary(customs).totalNetWeight) + ' KGS',
     formatWeight(calculateCaseSummary(customs).totalGrossWeight) + ' KGS',
@@ -222,6 +229,9 @@ try {
   await page.locator('.document-download-actions .primary-button:enabled').first().waitFor(); await page.waitForTimeout(650); saved=await data(); const final = saved.find(c=>c.stage==='FINAL' && c.sourceInvoiceId===customs.id); assert.ok(final); assert.equal(final.shippingDetails.blNo,'QA-BL-999'); assert.equal(final.allocatedFreightTotal, 400); assert.deepEqual(final.items.map(item => item.freight), original.items.map(item => item.freight)); assert.equal(saved.find(c=>c.id===customs.id).shippingDetails.blNo,''); assert.equal(saved.find(c=>c.id===original.id).proformaDate,'12-11-2026');
   const finalVehicleNames = await page.locator('.document-preview article.invoice-sheet .reference-vehicle-row .reference-description > strong').allTextContents();
   assert.deepEqual(finalVehicleNames, ['USED QA MOTORCYCLE', 'USED QA CAR']);
+  const finalPrint = page.locator('.document-preview article.invoice-sheet');
+  assert.equal(await finalPrint.locator('.reference-spare-row .reference-quantity > strong').textContent(), expectedBoxes);
+  assert.deepEqual(await finalPrint.locator('.reference-spare-rate > div').allTextContents(), expectedRates);
   assert.equal(await page.locator('.document-preview article.invoice-sheet .reference-spare-row .reference-description > p').first().textContent(), spare.name);
   assert.equal(final.parties.buyer.name, 'QA DOCUMENT BANK');
   const nocBundle = page.locator('[data-artifact-id="noc"]');

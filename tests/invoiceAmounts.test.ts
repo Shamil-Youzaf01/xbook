@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocateFreight, calculateCaseSummary, calculateItemAmounts } from '../src/utils/calculations';
+import { allocateFreight, calculateCaseSummary, calculateItemAmounts, calculatePerKgRate } from '../src/utils/calculations';
 import { INITIAL_DEFAULT_CASE } from '../src/data/defaultCase';
 import type { ExportItem } from '../src/types/exportTypes';
+
+test('per-kg rate uses goods value and total net weight, excluding freight', () => {
+  const spare: ExportItem = { id: 'spare', itemType: 'spare', description: 'Spare part', hsnCode: '', units: 4, boxCount: 1,
+    unitRate: 91.31, netWeight: 10.5, grossWeight: 12, freight: 80, amount: 445.24 };
+  assert.equal(calculatePerKgRate(spare)?.toFixed(6), '8.696190');
+  assert.equal(calculatePerKgRate({ ...spare, units: 2 })?.toFixed(6), '8.696190');
+  assert.equal(calculatePerKgRate({ ...spare, unitRate: 105 }), 10);
+  assert.equal(calculatePerKgRate({ ...spare, netWeight: 0 }), undefined);
+});
 
 test('line amount includes freight once and ignores a stale saved goods amount', () => {
   const item = { ...INITIAL_DEFAULT_CASE.items[0], units: 1, unitRate: 1980, freight: 40, amount: 1980 };

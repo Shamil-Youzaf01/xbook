@@ -60,6 +60,13 @@ export function calculateItemWeights(item: ExportItem) {
   };
 }
 
+export function calculatePerKgRate(item: ExportItem): number | undefined {
+  const { netWeight } = calculateItemWeights(item);
+  if (!Number.isFinite(netWeight) || netWeight <= 0) return undefined;
+  const rate = calculateItemAmounts(item).fobAmount / netWeight;
+  return Number.isFinite(rate) ? rate : undefined;
+}
+
 export function calculateCaseSummary(exportCase: ExportCase): CaseSummary {
   let vehicleCount = 0;
   let spareCount = 0;
